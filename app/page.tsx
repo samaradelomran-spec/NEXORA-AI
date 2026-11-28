@@ -42,11 +42,11 @@ export default function Home() {
           <div className="nx-visual-vignette" />
           <div className="nx-star nx-star-one" /><div className="nx-star nx-star-two" /><div className="nx-star nx-star-three" />
           <div className="nx-planet-halo" />
+          <div className="nx-m-wave" aria-hidden="true">M</div>
           <div className="nx-orbit-ring nx-orbit-back" />
           <div className="nx-planet">
             <div className="nx-planet-shine" />
-            <div className="nx-planet-continent" />
-            <span className="nx-planet-m">M</span>
+            <div className="nx-planet-bands" />
           </div>
           <div className="nx-orbit-ring nx-orbit-front" />
           <div className="nx-float-window nx-window-image"><span className="nx-window-icon"><ImageIcon size={15}/></span><div><b>Image Studio</b><small>Visual creation</small></div><span className="nx-window-dot" /></div>
