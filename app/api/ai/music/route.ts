@@ -95,7 +95,7 @@ export async function GET(request: Request) {
     if (!requestId) return Response.json({ error: "بيانات مهمة الموسيقى غير مكتملة." }, { status: 409 });
 
     const response = await fetch("https://api.dev.runwayml.com/v1/tasks/" + encodeURIComponent(requestId), {
-      headers: { Authorization: "Bearer " + key, "X-Runway-Version": "2024-11-06" }, cache: "no-store"
+      headers: { Authorization: "Bearer " + key, "X-Runway-Version": "2024-11-06" }, cache: "no-store", signal: AbortSignal.timeout(30000)
     });
     const task = await response.json();
     if (!response.ok) return Response.json({ error: "تعذر فحص حالة الموسيقى لدى Runway." }, { status: 502 });
