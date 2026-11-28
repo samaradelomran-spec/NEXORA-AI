@@ -185,6 +185,8 @@ export async function GET(request: Request) {
     const rows = await lookup.json();
     const job = rows?.[0];
     if (!job) return Response.json({ error: "المهمة غير موجودة في حسابك." }, { status: 404 });
+    if (job.status === "completed") return Response.json({ status: "COMPLETED", videoUrl: job.result?.video_url || null, videoUri: job.result?.video_uri || null, provider: job.result?.provider });
+    if (job.status === "failed") return Response.json({ status: "FAILED", error: job.result?.provider_error || "فشل إنشاء الفيديو." });
     const requestId = job.result?.request_id;
     const provider = job.result?.provider;
     const model = job.result?.model;
