@@ -13,7 +13,7 @@ async function getAuthenticatedUser(request: Request) {
   if (!token || !url || !anon) return null;
   const response = await fetch(`${url}/auth/v1/user`, {
     headers: { apikey: anon, Authorization: `Bearer ${token}` },
-    cache: "no-store"
+    cache: "no-store", signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) return null;
   const user = await response.json() as { id: string; email?: string };
@@ -26,7 +26,7 @@ async function recordJob(user: { id: string; token: string; url: string; anon: s
       method: "POST",
       headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ owner_id: user.id, service_type: serviceType, prompt, status: "completed", result }),
-      cache: "no-store"
+      cache: "no-store", signal: AbortSignal.timeout(12000)
     });
   } catch {
     // Generation output remains available if optional history logging fails.
