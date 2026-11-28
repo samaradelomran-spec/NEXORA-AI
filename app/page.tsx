@@ -75,7 +75,7 @@ export default function Home() {
         <Link href="/workspace" className="nx-band-link">ادخل إلى NEXORA <ArrowUpRight size={17}/></Link>
       </section>
 
-      <footer className="nx-landing-footer"><Link href="/" className="nx-footer-brand"><span className="nx-brand-orb"><i>M</i></span><b>NEXORA AI</b></Link><span>© 2026 NEXORA AI. جميع الحقوق محفوظة.</span><div><Link href="/pricing">الأسعار</Link><Link href="/login">الحساب</Link></div></footer>
+      <footer className="nx-landing-footer"><Link href="/" className="nx-footer-brand"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span><b>NEXORA AI</b></Link><span>© 2026 NEXORA AI. جميع الحقوق محفوظة.</span><div><Link href="/pricing">الأسعار</Link><Link href="/login">الحساب</Link></div></footer>
     </main>
   );
 }
