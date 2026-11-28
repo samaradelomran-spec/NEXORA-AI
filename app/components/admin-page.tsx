@@ -57,7 +57,7 @@ export default function AdminPage() {
   }
 
   return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">إدارة المنصة</span><h1>لوحة الإدارة</h1><p>نظرة عامة على الحسابات والاشتراكات وعمليات التوليد.</p></div><span className="portal-heading-icon"><ShieldCheck size={25} /></span></div>
       {loading && <p className="project-empty"><LoaderCircle size={20} className="spin" /> جارٍ تحميل لوحة الإدارة...</p>}
