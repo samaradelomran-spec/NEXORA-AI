@@ -61,6 +61,7 @@ export async function POST(request: Request) {
       const key = process.env.KLING_API_KEY;
       if (!key) return Response.json({ error: "Kling AI يحتاج KLING_API_KEY في إعدادات الخادم." }, { status: 503 });
       model = "kling-4.0";
+      if (body.resolution === "2K") return Response.json({ error: "Kling 4.0 عبر هذا المسار يدعم 720p و1080p و4K، وليس 2K مستقلاً. اختر إحدى الدقات المدعومة." }, { status: 400 });
       const klingResolution = body.resolution === "4K" ? "4k" : body.resolution === "1080p" ? "1080p" : "720p";
       resolution = klingResolution === "4k" ? "4K" : klingResolution;
       const submitted = await fetch("https://api-singapore.klingai.com/text-to-video/kling-4.0", {
@@ -77,9 +78,10 @@ export async function POST(request: Request) {
       const key = process.env.RUNWAY_API_KEY;
       model = runwayModel() || "";
       if (!key || !model) return Response.json({ error: "Runway يحتاج RUNWAY_API_KEY ونموذج RUNWAY_VIDEO_MODEL في إعدادات الخادم." }, { status: 503 });
-      if (body.resolution === "4K" && model !== "seedance2_5") return Response.json({ error: "دقة 4K عبر Runway تتطلب نموذج Seedance 2.5. اختر هذا النموذج أو استخدم محركاً آخر يدعم 4K." }, { status: 400 });
-      resolution = body.resolution === "4K" ? "4K" : "720p";
-      const runwayRatio = resolution === "4K" ? "3840:2160" : "1280:720";
+      if (body.resolution === "2K") return Response.json({ error: "تكامل Runway الحالي لا يوفّر خيار 2K مستقلاً. اختر 1080p أو 4K مع Seedance 2.5." }, { status: 400 });
+      if ((body.resolution === "4K" || body.resolution === "1080p") && model !== "seedance2_5") return Response.json({ error: "دقتا 1080p و4K في تكامل NEXORA الحالي تتطلبان نموذج Seedance 2.5. اختره أو استخدم محركاً آخر." }, { status: 400 });
+      resolution = body.resolution === "4K" ? "4K" : body.resolution === "1080p" ? "1080p" : "720p";
+      const runwayRatio = resolution === "4K" ? "3840:2160" : resolution === "1080p" ? "1920:1080" : "1280:720";
       const submitted = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Runway-Version": "2024-11-06" },
