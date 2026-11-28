@@ -43,6 +43,7 @@ export async function POST(request: Request) {
     let prompt = body.prompt?.trim();
     if (!prompt || prompt.length > 12000) return Response.json({ error: "اكتب وصفاً للفيديو لا يتجاوز 12000 حرف." }, { status: 400 });
     const provider = body.provider === "kling" ? "kling" : body.provider === "runway" ? "runway" : body.provider === "luma" ? "luma" : body.provider === "google" ? "google" : "fal";
+    if (provider === "runway" && prompt.length > 1000) return Response.json({ error: "محرك Runway يقبل وصفاً حتى 1000 حرف في هذا المسار. اختصر الوصف أو اختر محركاً آخر." }, { status: 400 });
     const requestedDuration = Number(body.duration);
     const duration = provider === "kling" && Number.isInteger(requestedDuration) && requestedDuration >= 3 && requestedDuration <= 30 ? requestedDuration : [5, 10, 15].includes(requestedDuration) ? requestedDuration : 5;
     const usage = await checkDailyGenerationLimit({ url: auth.url, anon: auth.anon, token: auth.token, ownerId: auth.user.id, serviceType: "video" });
