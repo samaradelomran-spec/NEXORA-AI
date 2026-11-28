@@ -58,7 +58,7 @@ export default function PricingPage() {
   }
 
   return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">خطط تناسب إبداعك</span><h1>الخطط والاشتراكات</h1><p>ابدأ مجاناً، وانتقل إلى Pro عندما تحتاج مساحة واستخداماً أكبر.</p></div><span className="portal-heading-icon"><Crown size={25} /></span></div>
       <div className="engine-notice"><CreditCard size={19} /><div><b>{paymentReady ? "بوابة الدفع مهيأة" : "الدفع الإلكتروني بانتظار الإعداد"}</b><p>{paymentReady ? "يمكنك بدء الاشتراك من خلال صفحة Stripe الآمنة. سيتم تحديث الحالة بعد وصول تأكيد webhook." : "الأسعار والمزايا التالية هي إعداد الخطط المقترح. لن يتم خصم أي مبلغ قبل إعداد مفاتيح Stripe ومعرّف سعر Pro."}</p></div></div>
