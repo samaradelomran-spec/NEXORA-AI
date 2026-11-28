@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Activity, ArrowLeft, CreditCard, LoaderCircle, ShieldCheck, Users, Wallet } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 
+type Payment = { id: string; owner_id: string; package_code: string; credits: number; usdt_amount: string; status: string; txid: string | null; created_at: string };
 type AdminData = {
   counts: { users: number; jobs: number; completedJobs: number; activeSubscriptions: number };
   users: { id: string; email: string; displayName: string; createdAt: string; plan: string; subscriptionStatus: string }[];
@@ -14,6 +15,7 @@ type AdminData = {
 
 export default function AdminPage() {
   const [data, setData] = useState<AdminData | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [creditUserId, setCreditUserId] = useState("");
@@ -32,6 +34,8 @@ export default function AdminPage() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "تعذر تحميل لوحة الإدارة.");
         setData(result as AdminData);
+        const paymentResponse = await fetch("/api/admin/payments", { headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store" });
+        if (paymentResponse.ok) { const paymentData = await paymentResponse.json(); setPayments(paymentData.payments || []); }
       } catch (err) { setError(err instanceof Error ? err.message : "حدث خطأ."); }
       finally { setLoading(false); }
     }
@@ -64,6 +68,7 @@ export default function AdminPage() {
         <section className="settings-section"><h2><ShieldCheck size={18} /> حدود الاستخدام اليومية</h2><p className="admin-note">هذه الحدود الابتدائية لكل أداة؛ يمكن تعديلها في جدول plan_limits داخل Supabase.</p><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>الخطة</th><th>الأداة</th><th>الحد اليومي</th></tr></thead><tbody>{data.limits.map((limit) => <tr key={limit.plan + limit.service_type}><td>{limit.plan === "pro" ? "Pro" : "Free"}</td><td>{limit.service_type}</td><td>{limit.daily_generation_limit}</td></tr>)}</tbody></table></div></section>
         <section className="settings-section"><h2><Users size={18} /> المستخدمون</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>البريد</th><th>الاسم</th><th>الخطة</th><th>الحالة</th><th>تاريخ التسجيل</th></tr></thead><tbody>{data.users.map((account) => <tr key={account.id}><td>{account.email}</td><td>{account.displayName}</td><td>{account.plan}</td><td>{account.subscriptionStatus}</td><td>{new Date(account.createdAt).toLocaleDateString("ar")}</td></tr>)}</tbody></table></div></section>
         <section className="settings-section"><h2><Activity size={18} /> آخر العمليات</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>النوع</th><th>الحالة</th><th>معرّف المستخدم</th><th>التاريخ</th></tr></thead><tbody>{data.jobs.slice(0,30).map((job) => <tr key={job.id}><td>{job.service_type}</td><td>{job.status}</td><td>{job.owner_id.slice(0,8)}…</td><td>{new Date(job.created_at).toLocaleString("ar")}</td></tr>)}</tbody></table></div></section>
+        <section className="settings-section"><h2><CreditCard size={18} /> مدفوعات USDT · TRC20</h2><p className="admin-note">الفواتير والتحويلات المؤكدة تلقائياً من شبكة TRON. آخر 100 فاتورة.</p><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>الباقة</th><th>المبلغ USDT</th><th>النقاط</th><th>الحالة</th><th>معرّف التحويل</th><th>التاريخ</th></tr></thead><tbody>{payments.map((payment) => <tr key={payment.id}><td>{payment.package_code}</td><td>{payment.usdt_amount}</td><td>{payment.credits.toLocaleString("en-US")}</td><td>{payment.status === "paid" ? "مدفوع ومؤكد" : payment.status === "pending" ? "بانتظار الدفع" : payment.status === "expired" ? "منتهي" : payment.status}</td><td>{payment.txid ? <a href={"https://tronscan.org/#/transaction/" + payment.txid} target="_blank" rel="noreferrer">{payment.txid.slice(0,12)}…</a> : "—"}</td><td>{new Date(payment.created_at).toLocaleString("ar")}</td></tr>)}</tbody></table></div></section>
       </>}
     </section>
   </main>;

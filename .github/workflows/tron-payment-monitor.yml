@@ -1,0 +1,19 @@
+name: NEXORA TRON payment monitor
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scan confirmed USDT TRC20 transfers
+        env:
+          SITE_URL: ${{ secrets.NEXORA_SITE_URL }}
+          CRON_SECRET: ${{ secrets.PAYMENT_CRON_SECRET }}
+        run: |
+          test -n "$SITE_URL" || (echo "Missing NEXORA_SITE_URL secret" && exit 1)
+          test -n "$CRON_SECRET" || (echo "Missing PAYMENT_CRON_SECRET secret" && exit 1)
+          curl --fail-with-body --silent --show-error --max-time 55 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/payments/tron/scan"
