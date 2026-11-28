@@ -119,8 +119,12 @@ export async function POST(request: NextRequest) {
   const kind = typeof body?.kind === "string" ? body.kind : typeof form?.get("kind") === "string" ? String(form.get("kind")) : null;
   const provider = !requested || requested === "auto" ? choose(task, body, kind) : requested;
   if (!provider) {
+    const resolution = typeof body?.resolution === "string" ? body.resolution : "";
+    const needsResolutionSupport = ["2K", "4K"].includes(resolution) && ["image", "video"].includes(task);
     return Response.json({
-      error: "لا يوجد مزوّد مهيأ لهذه المهمة. أضف مفاتيح API ومعرّفات النماذج المطلوبة في إعدادات الخادم.",
+      error: needsResolutionSupport
+        ? "لا يوجد محرك مهيأ يدعم الدقة المطلوبة (" + resolution + "). اختر محركاً ونموذجاً يدعمان هذا الحجم، أو جرّب الوضع القياسي."
+        : "لا يوجد مزوّد مهيأ لهذه المهمة. أضف مفاتيح API ومعرّفات النماذج المطلوبة في إعدادات الخادم.",
       task,
       setup: true
     }, { status: 503 });
