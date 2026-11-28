@@ -64,7 +64,7 @@ export default function FilesPage() {
   }
 
   return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">ملفاتك الخاصة</span><h1>التخزين السحابي</h1><p>ارفع ملفات مشاريعك واحتفظ بها داخل مساحة حسابك.</p></div><span className="portal-heading-icon"><FileIcon size={25} /></span></div>
       {!supabase && <div className="engine-notice"><FileIcon size={18} /><div><b>Supabase غير مُعد</b><p>يلزم إعداد الاتصال وقاعدة التخزين.</p></div></div>}
