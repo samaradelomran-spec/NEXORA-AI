@@ -1,0 +1,44 @@
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const TOKEN = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+function micros(value: string | number) {
+  const [whole, fraction = ""] = String(value).split(".");
+  return BigInt(whole || "0") * 1_000_000n + BigInt((fraction + "000000").slice(0, 6));
+}
+export async function GET(request: Request) {
+  const secret = process.env.PAYMENT_CRON_SECRET;
+  const auth = request.headers.get("authorization") || "";
+  if (!secret || auth !== "Bearer " + secret) return Response.json({ error: "غير مصرح." }, { status: 401 });
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const wallet = process.env.NEXORA_TRON_RECEIVE_ADDRESS, tronKey = process.env.TRONGRID_API_KEY;
+  if (!url || !key || !wallet || !tronKey) return Response.json({ error: "إعداد مراقبة TRON غير مكتمل." }, { status: 503 });
+  const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const pendingRes = await fetch(url + "/rest/v1/payment_invoices?status=eq.pending&expires_at=gt." + encodeURIComponent(new Date().toISOString()) + "&select=id,usdt_amount,created_at,expires_at&order=created_at.asc&limit=200", { headers, cache: "no-store" });
+  if (!pendingRes.ok) return Response.json({ error: "تعذر تحميل الفواتير المعلقة." }, { status: 502 });
+  const pending = await pendingRes.json() as Array<{id:string;usdt_amount:string;created_at:string;expires_at:string}>;
+  const expireRes = await fetch(url + "/rest/v1/payment_invoices?status=eq.pending&expires_at=lte." + encodeURIComponent(new Date().toISOString()), {
+    method: "PATCH", headers: { ...headers, Prefer: "return=minimal" }, body: JSON.stringify({ status: "expired" }), cache: "no-store"
+  });
+  if (!expireRes.ok) return Response.json({ error: "تعذر تحديث الفواتير المنتهية." }, { status: 502 });
+  if (!pending.length) return Response.json({ scanned: 0, settled: 0 });
+  const api = new URL("https://api.trongrid.io/v1/accounts/" + encodeURIComponent(wallet) + "/transactions/trc20");
+  api.searchParams.set("only_confirmed", "true"); api.searchParams.set("limit", "200"); api.searchParams.set("contract_address", TOKEN);
+  const chainRes = await fetch(api, { headers: { "TRON-PRO-API-KEY": tronKey }, cache: "no-store", signal: AbortSignal.timeout(25000) });
+  if (!chainRes.ok) return Response.json({ error: "تعذر قراءة سجل TRON. تحقق من مفتاح TronGrid." }, { status: 502 });
+  const chain = await chainRes.json() as { data?: Array<{type?:string;transaction_id?:string;txID?:string;from?:string;to?:string;value?:string;block_timestamp?:number;token_info?:{address?:string;decimals?:number}} > };
+  let settled = 0;
+  for (const tx of chain.data || []) {
+    const txid = tx.transaction_id || tx.txID || "";
+    if (tx.type !== "Transfer" || !txid || tx.to !== wallet || (tx.token_info?.address && tx.token_info.address !== TOKEN)) continue;
+    if (tx.token_info?.decimals !== undefined && tx.token_info.decimals !== 6) continue;
+    let value: bigint; try { value = micros(tx.value || "0"); } catch { continue; }
+    const blockTime = Number(tx.block_timestamp || 0);
+    const invoice = pending.find((item) => micros(item.usdt_amount) === value && blockTime >= Date.parse(item.created_at) && blockTime <= Date.parse(item.expires_at));
+    if (!invoice) continue;
+    const rpc = await fetch(url + "/rest/v1/rpc/nexora_settle_tron_invoice", { method: "POST", headers, body: JSON.stringify({
+      p_invoice_id: invoice.id, p_txid: txid, p_sender_address: tx.from || "", p_block_timestamp_ms: blockTime, p_confirmed_amount: invoice.usdt_amount
+    }), cache: "no-store" });
+    if (rpc.ok) { const result = await rpc.json(); if (result?.settled && !result?.duplicate) settled++; }
+  }
+  return Response.json({ scanned: (chain.data || []).length, settled });
+}
