@@ -29,7 +29,7 @@ export default function ActivityPage() {
   useEffect(() => { void load(); }, [load]);
 
   return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">نشاط حسابك</span><h1>سجل العمليات</h1><p>تابع عمليات الذكاء الاصطناعي التي تم تسجيلها في حسابك.</p></div><span className="portal-heading-icon"><Activity size={25} /></span></div>
       {!supabase && <div className="engine-notice"><Activity size={18} /><div><b>قاعدة البيانات غير مُعدة</b><p>يلزم إعداد Supabase لتسجيل العمليات في الحساب.</p></div></div>}
