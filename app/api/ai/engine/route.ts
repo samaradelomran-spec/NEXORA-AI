@@ -59,6 +59,20 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
     ]
   };
   let ordered = candidates[task];
+  if (task === "image") {
+    const resolution = String(body?.resolution || "1080p");
+    if (resolution === "2K" || resolution === "4K") {
+      const geminiHighRes = /gemini-(?:3\.1-flash-image|3-pro-image|nano-banana-2\.1)/.test(process.env.GEMINI_IMAGE_MODEL || "");
+      const openAIHighRes = /^gpt-image-2(?:$|-)|^gpt-image-2\.5-(?:sunburst|flare)(?:$|-)|^gpt-image-2\.6-(?:sunburst|flare)(?:$|-)/.test(process.env.OPENAI_IMAGE_MODEL || "");
+      ordered = ordered.filter(([id]) =>
+        (id === "google" && geminiHighRes) ||
+        (id === "openai" && openAIHighRes) ||
+        (id === "fal" && resolution === "2K")
+      );
+      const priority = resolution === "4K" ? ["google", "openai"] : ["google", "openai", "fal"];
+      ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    }
+  }
   if (task === "video") {
     const resolution = String(body?.resolution || "720p");
     if (resolution === "4K") {
