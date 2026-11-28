@@ -130,6 +130,8 @@ export async function POST(request: Request) {
       if (!key) return Response.json({ error: "OpenAI Images غير مربوط. أضف OPENAI_API_KEY في إعدادات الخادم." }, { status: 503 });
       model = process.env.OPENAI_IMAGE_MODEL || "";
       if (!model.trim()) return Response.json({ error: "أضف OPENAI_IMAGE_MODEL من النماذج المتاحة في حسابك." }, { status: 503 });
+      const supportsCustomSizes = /^gpt-image-2(?:$|-)|^gpt-image-2\\.5-(?:sunburst|flare)(?:$|-)|^gpt-image-2\\.6-(?:sunburst|flare)(?:$|-)/.test(model);
+      if ((resolution === "2K" || resolution === "4K") && !supportsCustomSizes) return Response.json({ error: "النموذج المحدد لا يدعم أحجام 2K و4K المخصصة. استخدم نموذج GPT Image 2 أو 2.5/2.6، أو اختر Gemini Image." }, { status: 400 });
       const sizes: Record<string, string> = { "1080p": "1536x1024", "2K": "2560x1440", "4K": "3840x2160" };
       const safetyIdentifier = createHash("sha256").update(auth.user.id).digest("hex");
       const response = await fetch("https://api.openai.com/v1/images/generations", {
