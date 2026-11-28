@@ -86,7 +86,7 @@ export default function ModelDirectory() {
   ), [category, query]);
 
   return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">منظومة الذكاء الاصطناعي</span><h1>مكتبة المحركات</h1><p>25 محركاً موزعاً على 10 تخصصات مستقلة؛ كل محرك مرتبط بموصل API محدد.</p></div><span className="portal-heading-icon"><Bot size={25} /></span></div>
       <div className="engine-notice"><ShieldCheck size={19} /><div><b>حالة الربط بشفافية</b><p>الموصل الجاهز يعني أن التكامل البرمجي موجود. لا نعرض المحرك على أنه يعمل قبل إضافة المفتاح وإجراء اختبار فعلي ناجح.</p></div></div>
