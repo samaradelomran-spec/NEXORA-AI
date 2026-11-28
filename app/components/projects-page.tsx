@@ -54,7 +54,7 @@ export default function ProjectsPage() {
   }
 
   return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">مساحة ملفاتك</span><h1>مشاريعي</h1><p>أنشئ مشاريعك ونظّمها واحفظها في قاعدة بيانات حسابك.</p></div><span className="portal-heading-icon"><FolderKanban size={25} /></span></div>
       {!supabase && <div className="engine-notice"><FolderKanban size={19} /><div><b>الاتصال السحابي غير مُعد</b><p>أضف إعدادات Supabase في بيئة التشغيل حتى تتمكن من حفظ المشاريع بحسابك. لن تُحفظ هذه البيانات سحابياً قبل ذلك.</p></div></div>}
