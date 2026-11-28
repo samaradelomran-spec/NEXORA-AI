@@ -6,6 +6,14 @@ import { Code2, Gamepad2, Clapperboard, Film, LoaderCircle, Save, Sparkles } fro
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 
 type Studio = "coding" | "software" | "web" | "games" | "cinema" | "series";
+const studioSettings: Record<Studio, { firstLabel: string; firstOptions: string[]; secondLabel: string; secondOptions: string[] }> = {
+  coding: { firstLabel: "لغة البرمجة", firstOptions: ["TypeScript", "JavaScript", "Python", "Java", "C#", "Go", "Rust"], secondLabel: "نوع المهمة", secondOptions: ["بناء ميزة جديدة", "تصحيح الأخطاء", "مراجعة وتحسين", "اختبارات وأمان"] },
+  software: { firstLabel: "نوع المنتج", firstOptions: ["تطبيق ويب", "تطبيق سطح مكتب", "تطبيق جوال", "نظام داخلي للشركات", "API وخدمات خلفية"], secondLabel: "مستوى الحل", secondOptions: ["نموذج أولي", "نسخة MVP", "منتج جاهز للإنتاج"] },
+  web: { firstLabel: "نوع الموقع", firstOptions: ["موقع شركة", "متجر إلكتروني", "SaaS Dashboard", "صفحة هبوط", "منصة محتوى"], secondLabel: "أسلوب التصميم", secondOptions: ["Minimal فاخر", "تقني مستقبلي", "تحريري أنيق", "تجاري عالي التحويل"] },
+  games: { firstLabel: "نوع اللعبة", firstOptions: ["مغامرات", "أكشن", "رعب", "استراتيجية", "ألغاز", "RPG"], secondLabel: "المنصة", secondOptions: ["PC", "Mobile", "Web", "Console"] },
+  cinema: { firstLabel: "نوع العمل", firstOptions: ["فيلم قصير", "فيلم طويل", "إعلان سينمائي", "مشهد مستقل"], secondLabel: "النوع السينمائي", secondOptions: ["رعب", "خيال علمي", "دراما", "إثارة", "فانتازيا"] },
+  series: { firstLabel: "صيغة المسلسل", firstOptions: ["مسلسل قصير", "مسلسل تلفزيوني", "ويب سيريز", "أنيميشن"], secondLabel: "النوع الدرامي", secondOptions: ["رعب", "دراما", "غموض", "كوميديا", "خيال علمي"] }
+};
 const config: Record<Studio, { title: string; promptLabel: string; placeholder: string; projectType: string; icon: typeof Code2 }> = {
   coding: { title: "استوديو البرمجة والتكويد", promptLabel: "المهمة البرمجية", placeholder: "صف الوظيفة أو المشكلة البرمجية، اللغة والإطار المطلوبين والنتيجة...", projectType: "code", icon: Code2 },
   software: { title: "استوديو إنشاء البرامج والأنظمة", promptLabel: "وصف البرنامج أو النظام", placeholder: "صف البرنامج، المستخدمين، الشاشات، الصلاحيات، قاعدة البيانات والوظائف...", projectType: "software", icon: Code2 },
@@ -19,6 +27,8 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
   const item = config[studio];
   const Icon = item.icon;
   const [prompt, setPrompt] = useState("");
+  const [settingOne, setSettingOne] = useState(studioSettings[studio].firstOptions[0]);
+  const [settingTwo, setSettingTwo] = useState(studioSettings[studio].secondOptions[0]);
   const [provider, setProvider] = useState<"openai" | "anthropic" | "google" | "mistral" | "deepseek" | "groq" | "xai" | "cohere" | "together" | "fireworks">("openai");
   const [result, setResult] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +47,7 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ provider, studio, messages: [{ role: "user", content: prompt }] })
+        body: JSON.stringify({ provider, studio, messages: [{ role: "user", content: `${prompt}\n\nإعدادات المشروع:\n${studioSettings[studio].firstLabel}: ${settingOne}\n${studioSettings[studio].secondLabel}: ${settingTwo}\nقدّم نتيجة منظمة وعملية ومناسبة لهذه الإعدادات.` }] })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر إنشاء المحتوى.");
@@ -66,8 +76,12 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
     setSaving(false);
   }
 
-  return <section className="creative-studio-panel">
+  return <section className={`creative-studio-panel creative-studio-${studio}`}>
     <div className="image-studio-head"><div><span className="section-kicker">إنشاء بمساعدة الذكاء الاصطناعي</span><h3>{item.title}</h3><p>اكتب الفكرة، اختر المحرك، ثم أنشئ مسودة مفصلة قابلة للحفظ.</p></div><span><Icon size={22} /></span></div>
+    <div className="creative-studio-options">
+      <label>{studioSettings[studio].firstLabel}<select value={settingOne} onChange={(e) => setSettingOne(e.target.value)} disabled={busy}>{studioSettings[studio].firstOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
+      <label>{studioSettings[studio].secondLabel}<select value={settingTwo} onChange={(e) => setSettingTwo(e.target.value)} disabled={busy}>{studioSettings[studio].secondOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
+    </div>
     <label className="image-prompt-label">{item.promptLabel}<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={5} placeholder={item.placeholder} /></label>
     <div className="creative-controls"><label>محرك الذكاء الاصطناعي<select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)} disabled={busy}><option value="openai">OpenAI</option><option value="anthropic">Claude</option><option value="google">Gemini</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="xai">Grok (xAI)</option><option value="cohere">Cohere</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option></select></label><span>يلزم ربط مفتاح المحرك المختار</span></div>
     <button className="image-generate-btn" onClick={() => void generate()} disabled={busy || !prompt.trim()}>{busy ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />}{busy ? "جارٍ إنشاء المحتوى..." : "إنشاء المحتوى"}</button>
