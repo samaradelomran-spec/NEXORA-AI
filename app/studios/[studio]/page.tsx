@@ -23,7 +23,7 @@ export default async function StudioPage({ params }: { params: Promise<{ studio:
   return <main className="nx-studio-page" dir="rtl">
     <header className="nx-studio-page-header">
       <Link href="/workspace" className="nx-studio-back"><ArrowRight size={16}/> مساحة العمل</Link>
-      <Link href="/" className="nx-studio-page-brand"><span>M</span>NEXORA <i>AI</i></Link>
+      <Link href="/" className="nx-studio-page-brand"><span aria-hidden="true" />NEXORA <i>AI</i></Link>
       <Link href="/settings" className="nx-studio-settings">الإعدادات</Link>
     </header>
     <div className="nx-studio-page-content">
