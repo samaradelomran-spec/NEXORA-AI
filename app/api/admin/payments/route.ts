@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!user.email || !admins.includes(user.email.toLowerCase())) return Response.json({ error: "غير مصرح." }, { status: 403 });
   if (!key) return Response.json({ error: "مفتاح قاعدة البيانات غير مهيأ." }, { status: 503 });
   const res = await fetch(url + "/rest/v1/payment_invoices?select=id,owner_id,package_code,credits,usd_price,usdt_amount,status,txid,sender_address,created_at,paid_at&order=created_at.desc&limit=100", {
-    headers: { apikey: key, Authorization: "Bearer " + key }, cache: "no-store"
+    headers: { apikey: key, Authorization: "Bearer " + key }, cache: "no-store", signal: AbortSignal.timeout(15000)
   });
   if (!res.ok) return Response.json({ error: "تعذر تحميل سجل المدفوعات." }, { status: 502 });
   return Response.json({ payments: await res.json() }, { headers: { "Cache-Control": "no-store" } });
