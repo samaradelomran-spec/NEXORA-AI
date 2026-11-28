@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (!expireRes.ok) return Response.json({ error: "تعذر تحديث الفواتير المنتهية." }, { status: 502 });
   if (!pending.length) return Response.json({ scanned: 0, settled: 0 });
   const api = new URL("https://api.trongrid.io/v1/accounts/" + encodeURIComponent(wallet) + "/transactions/trc20");
-  api.searchParams.set("only_confirmed", "true"); api.searchParams.set("limit", "200"); api.searchParams.set("contract_address", TOKEN);
+  api.searchParams.set("only_confirmed", "true"); api.searchParams.set("only_to", "true"); api.searchParams.set("limit", "200"); api.searchParams.set("contract_address", TOKEN); api.searchParams.set("min_timestamp", String(Date.parse(pending[0].created_at)));
   let settled = 0;
   let scanned = 0;
   let pages = 0;
