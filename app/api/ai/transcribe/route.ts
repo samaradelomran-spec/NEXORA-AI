@@ -109,6 +109,8 @@ export async function GET(request: Request) {
     if (!lookup.ok) return json({ error: "تعذر قراءة مهمة التفريغ." }, 502);
     const job = (await lookup.json())?.[0];
     if (!job || job.result?.provider !== "assemblyai") return json({ error: "مهمة التفريغ غير موجودة في حسابك." }, 404);
+    if (job.status === "completed") return json({ status: "COMPLETED", provider: "assemblyai", transcript: job.result?.transcript || "" });
+    if (job.status === "failed") return json({ status: "FAILED", error: job.result?.provider_error || "تعذر تفريغ الملف." });
     const key = process.env.ASSEMBLYAI_API_KEY;
     if (!key) return json({ error: "إعداد AssemblyAI غير مكتمل." }, 503);
     const response = await fetch("https://api.assemblyai.com/v2/transcript/" + encodeURIComponent(job.result.request_id), {
