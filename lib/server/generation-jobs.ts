@@ -19,7 +19,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
 > {
   const headers = { apikey: args.anon, Authorization: "Bearer " + args.token };
   try {
-    const identityResponse = await fetch(args.url + "/auth/v1/user", { headers, cache: "no-store" });
+    const identityResponse = await fetch(args.url + "/auth/v1/user", { headers, cache: "no-store", signal: AbortSignal.timeout(12000) });
     if (identityResponse.ok) {
       const identity = await identityResponse.json() as { email?: string };
       const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
@@ -29,7 +29,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
     }
     const subscriptionResponse = await fetch(
       args.url + "/rest/v1/subscriptions?owner_id=eq." + args.ownerId + "&select=plan,status&limit=1",
-      { headers, cache: "no-store" }
+      { headers, cache: "no-store", signal: AbortSignal.timeout(12000) }
     );
     let plan: "free" | "pro" = "free";
     if (subscriptionResponse.ok) {
@@ -58,7 +58,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
     const countResponse = await fetch(args.url + "/rest/v1/generation_jobs" + query, {
       method: "HEAD",
       headers: { ...headers, Prefer: "count=exact", Range: "0-0" },
-      cache: "no-store"
+      cache: "no-store", signal: AbortSignal.timeout(12000)
     });
     if (!countResponse.ok) return { allowed: false, used: 0, limit, plan, reason: "database" };
     const contentRange = countResponse.headers.get("content-range") || "";
