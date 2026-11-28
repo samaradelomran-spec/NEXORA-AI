@@ -111,10 +111,11 @@ export async function GET(request: Request) {
       if (!refund.ok) return Response.json({ error: refund.error }, { status: refund.status });
       result.credit_refunded = true;
     }
-    await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+    const savedResult = await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ status: completed ? "completed" : "failed", result, updated_at: new Date().toISOString() })
     });
+    if (!savedResult.ok) return Response.json({ error: "انتهت معالجة الصوت لكن تعذر حفظ النتيجة في سجل المهمة." }, { status: 502 });
     if (!completed) return Response.json({ status: "FAILED", error: result.provider_error });
     return Response.json({ status: "COMPLETED", audioUrl });
   } catch {
