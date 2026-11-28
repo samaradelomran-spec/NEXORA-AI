@@ -316,10 +316,11 @@ export async function GET(request: Request) {
       if (!refund.ok) return Response.json({ error: refund.error }, { status: refund.status });
       nextResult.credit_refunded = true;
     }
-    await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+    const savedResult = await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ status: nextStatus, result: nextResult, updated_at: new Date().toISOString() })
     });
+    if (!savedResult.ok) return Response.json({ error: "اكتملت معالجة الفيديو لكن تعذر حفظ النتيجة في سجل المهمة. أعد المحاولة بعد قليل." }, { status: 502 });
     if (!videoUrl && !videoData) return Response.json({ status: "FAILED", error: nextResult.provider_error });
     return Response.json({ status: "COMPLETED", videoUrl: videoUrl || null, videoData: videoData || null, provider });
   } catch {
