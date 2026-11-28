@@ -39,7 +39,7 @@ export default function SettingsPage() {
     <div className="settings-row"><div><b>{title}</b><span>{description}</span></div><strong className={ok ? "settings-ok" : "settings-pending"}><StatusIcon ok={ok} />{ok ? "الإعداد موجود" : pending}</strong></div>
   );
 
-  return <main className="portal-shell">
+  return <main className="portal-shell" dir="rtl" lang="ar">
     <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand-wrap"><span className="nx-brand-mark nx-brand-globe" aria-hidden="true" /><span className="portal-brand">NEXORA <b>AI</b></span></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">مركز التحكم</span><h1>الإعدادات وحالة الربط</h1><p>لوحة واحدة لمراجعة الحسابات ومحركات الذكاء الاصطناعي والنقاط والمدفوعات.</p></div><span className="portal-heading-icon"><Server size={25} /></span></div>
