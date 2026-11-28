@@ -1,0 +1,37 @@
+# NEXORA Supabase database migrations
+
+Run these migrations in filename order against the intended Supabase project. Do not run production migrations until the project and a recent database backup have been confirmed.
+
+## Required order
+
+1. `20261122_credits_ledger.sql`
+2. `20261122_generation_jobs_update.sql`
+3. `20261122_nexora_storage.sql`
+4. `20261122_usage_limits.sql`
+5. `20261128_credit_idempotency_hardening.sql`
+6. `20261128_tron_usdt_payments.sql`
+7. `20261129_credit_and_payment_hardening.sql`
+
+Paste each complete file into Supabase Dashboard → SQL Editor → New query and run it once, in order. The functions use `SECURITY DEFINER`, a fixed `search_path`, and grant execution only to `service_role`; never expose the service-role key in browser code.
+
+## Verify after applying
+
+Run:
+
+```sql
+select
+  to_regprocedure('public.nexora_adjust_credits(uuid,bigint,text,uuid,text,text,jsonb)') is not null as credit_adjust_rpc_exists,
+  to_regprocedure('public.nexora_spend_credits(uuid,bigint,text,text,jsonb)') is not null as credit_spend_rpc_exists,
+  to_regprocedure('public.nexora_settle_tron_invoice(uuid,text,text,bigint,numeric)') is not null as tron_settlement_rpc_exists,
+  to_regclass('public.credit_accounts') is not null as credit_accounts_exists,
+  to_regclass('public.credit_transactions') is not null as credit_transactions_exists,
+  to_regclass('public.payment_invoices') is not null as payment_invoices_exists;
+```
+
+All six values should be `true`. Also confirm that RLS is enabled on `credit_accounts`, `credit_transactions`, and `payment_invoices`.
+
+## Important
+
+- Applying SQL does not configure OAuth providers, provider API keys, cron secrets, or the TRON receive address.
+- Do not test settlement by manually inserting a paid invoice. Use a small confirmed USDT TRC20 test transfer after verifying the receive address and invoice amount.
+- Keep the SQL Editor execution result and migration history as evidence. A file being present in GitHub does not mean it has been applied to Supabase.
