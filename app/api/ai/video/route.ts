@@ -130,6 +130,7 @@ export async function POST(request: Request) {
       if (!key || !falEndpoint) return Response.json({ error: "fal يحتاج FAL_KEY وFAL_VIDEO_MODEL في إعدادات الخادم." }, { status: 503 });
       model = falEndpoint;
       resolution = ["1080p", "2K", "4K"].includes(body.resolution || "") ? body.resolution! : "2K";
+      if (resolution === "4K" && process.env.FAL_VIDEO_SUPPORTS_4K !== "true") return Response.json({ error: "لم يتم تأكيد دعم نقطة نهاية fal المختارة لدقة 4K. استخدم Kling أو Gemini أو Runway Seedance 2.5، أو فعّل FAL_VIDEO_SUPPORTS_4K بعد التحقق من وثائق نموذجك." }, { status: 400 });
       const resolutionField = process.env.FAL_VIDEO_RESOLUTION_FIELD || "resolution";
       const durationField = process.env.FAL_VIDEO_DURATION_FIELD || "duration";
       let defaultParams: Record<string, unknown> = {};
