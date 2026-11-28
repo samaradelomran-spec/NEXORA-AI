@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowLeft, CreditCard, LoaderCircle, ShieldCheck, Users, Wallet } from "lucide-react";
+import { Activity, ArrowLeft, CreditCard, LoaderCircle, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 
 type Payment = { id: string; owner_id: string; package_code: string; credits: number; usdt_amount: string; status: string; txid: string | null; created_at: string };
 type SystemCheck = { id: string; label: string; configured: boolean; required: string[]; note: string };
 type SystemStatus = { status: string; summary: { configured: number; total: number }; checks: SystemCheck[]; providers: { id: string; name: string; configured: boolean; integrated: boolean }[]; verification: string; checkedAt: string };
+type HealthReport = { status: string; summary: { passed: number; total: number }; checks: { id: string; label: string; ok: boolean; detail: string; latencyMs: number | null }[]; checkedAt: string; note: string };
 type AdminData = {
   counts: { users: number; jobs: number; completedJobs: number; activeSubscriptions: number };
   users: { id: string; email: string; displayName: string; createdAt: string; plan: string; subscriptionStatus: string }[];
@@ -18,6 +19,9 @@ type AdminData = {
 export default function AdminPage() {
   const [data, setData] = useState<AdminData | null>(null);
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+  const [health, setHealth] = useState<HealthReport | null>(null);
+  const [healthBusy, setHealthBusy] = useState(false);
+  const [healthError, setHealthError] = useState("");
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -47,6 +51,25 @@ export default function AdminPage() {
     void load();
   }, []);
 
+  async function runHealthCheck() {
+    const supabase = getSupabaseBrowserClient();
+    const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+    if (!session?.access_token) { setHealthError("انتهت الجلسة. سجّل الدخول مجدداً."); return; }
+    setHealthBusy(true); setHealthError("");
+    try {
+      const response = await fetch("/api/admin/health", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "تعذر فحص البنية التحتية.");
+      setHealth(result as HealthReport);
+    } catch (err) {
+      setHealthError(err instanceof Error ? err.message : "تعذر إكمال الفحص.");
+    } finally { setHealthBusy(false); }
+  }
+
   async function adjustCredits() {
     const supabase = getSupabaseBrowserClient();
     const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
@@ -65,6 +88,9 @@ export default function AdminPage() {
     <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">NEXORA · PRIVATE OPERATIONS</span><h1>NEXORA MASTER CONTROL</h1><p>مركز التحكم الخاص بالمنصة: المستخدمون، المدفوعات، النقاط، محركات الذكاء الاصطناعي وحالة الخدمات.</p></div><span className="portal-heading-icon"><ShieldCheck size={25} /></span></div>
+      <div className="settings-toolbar"><p>اختبار اتصال فعلي بقاعدة البيانات والجداول والتخزين، دون عرض أي مفاتيح سرية.</p><button type="button" onClick={() => void runHealthCheck()} disabled={healthBusy || loading}><RefreshCw size={15} className={healthBusy ? "spin" : ""} />{healthBusy ? "جارٍ اختبار الخدمات..." : "اختبار اتصال الخدمات"}</button></div>
+      {healthError && <p className="project-message" role="alert">{healthError}</p>}
+      {health && <section className="settings-section"><h2><Activity size={18} /> نتيجة اختبار البنية التحتية</h2><div className="admin-stat-grid"><div><ShieldCheck size={18} /><strong>{health.summary.passed}/{health.summary.total}</strong><span>اتصالات ناجحة</span></div><div><Activity size={18} /><strong>{health.status === "healthy" ? "سليم" : health.status === "degraded" ? "جزئي" : "غير متاح"}</strong><span>حالة الخدمات</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>الخدمة</th><th>النتيجة</th><th>التفاصيل</th><th>الزمن</th></tr></thead><tbody>{health.checks.map((check) => <tr key={check.id}><td>{check.label}</td><td>{check.ok ? "متصل" : "فشل"}</td><td>{check.detail}</td><td>{check.latencyMs === null ? "—" : check.latencyMs + " ms"}</td></tr>)}</tbody></table></div><p className="admin-note">{health.note} · آخر اختبار: {new Date(health.checkedAt).toLocaleString("ar")}</p></section>}
       {loading && <p className="project-empty"><LoaderCircle size={20} className="spin" /> جارٍ تحميل لوحة الإدارة...</p>}
       {error && <div className="engine-notice"><ShieldCheck size={18} /><div><b>تعذر فتح لوحة الإدارة</b><p>{error} لإتاحة حساب مسؤول، أضف بريده إلى NEXORA_ADMIN_EMAILS ومفتاح SUPABASE_SERVICE_ROLE_KEY إلى متغيرات الخادم فقط.</p></div></div>}
       {data && <>
