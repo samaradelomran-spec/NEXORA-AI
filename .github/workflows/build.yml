@@ -21,6 +21,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: ESLint verification
+        run: npm run lint
       - name: TypeScript verification
         run: npm run typecheck
       - name: Build Next.js app
