@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { checkDailyGenerationLimit } from "../../../../lib/server/generation-jobs";
-import { ensureCreditBalance, chargeCredits, studioCreditCost } from "../../../../lib/server/credits";
+import { ensureCreditBalance, chargeCredits, refundCredits, studioCreditCost } from "../../../../lib/server/credits";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type Provider = "openai" | "anthropic" | "google" | "mistral" | "deepseek" | "groq" | "xai" | "cohere" | "together" | "fireworks";
@@ -49,6 +50,8 @@ function extractGoogle(data: any) {
 }
 
 export async function POST(request: Request) {
+  let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
+  let generationSucceeded = false;
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return json({ error: "سجّل الدخول أولاً حتى تستخدم المساعد الذكي." }, 401);
@@ -78,6 +81,11 @@ export async function POST(request: Request) {
     const creditAmount = studioCreditCost(studio);
     const creditCheck = await ensureCreditBalance({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount });
     if (!creditCheck.ok) return json({ error: creditCheck.error }, creditCheck.status);
+    const operationId = randomUUID();
+    const creditMetadata = { provider, studio };
+    const reserved = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, idempotencyKey: operationId, metadata: creditMetadata });
+    if (!reserved.ok) return json({ error: reserved.error }, reserved.status);
+    reservation = { url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
 
     const studioInstructions: Record<string, string> = {
       coding: "أنت مهندس برمجيات خبير في NEXORA AI. اكتب كوداً عملياً واضحاً، اقترح بنية ملفات، نفّذ الحل خطوة بخطوة، أضف اختبارات وأوامر تشغيل، واذكر أي افتراضات. لا تدّع تشغيل الكود أو نشره ما لم يحدث فعلياً.",
@@ -205,11 +213,18 @@ export async function POST(request: Request) {
     }
 
     if (!answer.trim()) return json({ error: "عاد المحرك برد فارغ. جرّب مرة أخرى." }, 502);
-    const charge = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, metadata: { provider, studio } });
-    if (!charge.ok) return json({ error: charge.error }, charge.status);
     await recordJob(user, studio, safeMessages[safeMessages.length - 1].content, { provider });
+    generationSucceeded = true;
     return json({ answer, provider, studio });
   } catch {
     return json({ error: "حدث خطأ غير متوقع أثناء الاتصال بالمحرك. حاول مرة أخرى." }, 500);
+  } finally {
+    if (reservation && !generationSucceeded) {
+      await refundCredits({
+        url: reservation.url, ownerId: reservation.ownerId, email: reservation.email,
+        amount: reservation.amount, description: "استرداد نقاط طلب مساعد لم يكتمل",
+        idempotencyKey: "failed-" + reservation.idempotencyKey, metadata: reservation.metadata
+      });
+    }
   }
 }
