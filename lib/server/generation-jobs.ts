@@ -39,7 +39,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
 
     const limitsResponse = await fetch(
       args.url + "/rest/v1/plan_limits?plan=eq." + plan + "&service_type=eq." + encodeURIComponent(args.serviceType) + "&select=daily_generation_limit&limit=1",
-      { headers, cache: "no-store" }
+      { headers, cache: "no-store", signal: AbortSignal.timeout(12000) }
     );
     const fallback = fallbackLimits[args.serviceType] || fallbackLimits.assistant;
     let limit = fallback[plan];
