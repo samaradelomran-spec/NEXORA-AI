@@ -45,7 +45,7 @@ export default function Home() {
     <main className="nx-shell">
       <aside className={`nx-sidebar ${mobileOpen ? "nx-sidebar-open" : ""}`}>
         <Link href="/" className="nx-brand">
-          <span className="nx-brand-mark nx-monogram">M</span>
+          <span className="nx-brand-mark nx-monogram nx-brand-globe">M</span>
           <span><b>NEXORA <i>AI</i></b><small>CREATIVE INTELLIGENCE</small></span>
           <button className="nx-icon-btn nx-mobile-close" onClick={(event) => { event.preventDefault(); setMobileOpen(false); }} aria-label="إغلاق القائمة"><X size={18} /></button>
         </Link>
