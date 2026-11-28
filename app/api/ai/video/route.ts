@@ -201,7 +201,7 @@ export async function GET(request: Request) {
       const key = process.env.KLING_API_KEY;
       if (!key || model !== "kling-4.0") return Response.json({ error: "إعداد Kling غير مكتمل أو تغيّر." }, { status: 503 });
       const taskResponse = await fetch("https://api-singapore.klingai.com/tasks?task_ids=" + encodeURIComponent(requestId), {
-        headers: { Authorization: "Bearer " + key }, cache: "no-store"
+        headers: { Authorization: "Bearer " + key }, cache: "no-store", signal: AbortSignal.timeout(30000)
       });
       const taskPayload = await taskResponse.json();
       const task = taskPayload.data?.find((item: any) => String(item.id) === String(requestId)) || taskPayload.data?.[0];
@@ -215,7 +215,7 @@ export async function GET(request: Request) {
       const key = process.env.RUNWAY_API_KEY;
       if (!key || model !== runwayModel()) return Response.json({ error: "إعداد Runway تغيّر أو غير مكتمل." }, { status: 503 });
       const taskResponse = await fetch("https://api.dev.runwayml.com/v1/tasks/" + encodeURIComponent(requestId), {
-        headers: { Authorization: "Bearer " + key, "X-Runway-Version": "2024-11-06" }, cache: "no-store"
+        headers: { Authorization: "Bearer " + key, "X-Runway-Version": "2024-11-06" }, cache: "no-store", signal: AbortSignal.timeout(30000)
       });
       const task = await taskResponse.json();
       if (!taskResponse.ok) return Response.json({ error: "تعذر فحص حالة المهمة لدى Runway." }, { status: 502 });
@@ -229,7 +229,7 @@ export async function GET(request: Request) {
       const key = process.env.LUMA_API_KEY;
       if (!key) return Response.json({ error: "إعداد Luma غير مكتمل." }, { status: 503 });
       const generationResponse = await fetch("https://api.lumalabs.ai/dream-machine/v1/generations/" + encodeURIComponent(requestId), {
-        headers: { Authorization: "Bearer " + key, Accept: "application/json" }, cache: "no-store"
+        headers: { Authorization: "Bearer " + key, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(30000)
       });
       const generation = await generationResponse.json();
       if (!generationResponse.ok) return Response.json({ error: "تعذر فحص حالة الفيديو لدى Luma." }, { status: 502 });
@@ -241,7 +241,7 @@ export async function GET(request: Request) {
       const key = process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY;
       if (!key) return Response.json({ error: "إعداد Gemini Omni غير مكتمل." }, { status: 503 });
       const interactionResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions/" + encodeURIComponent(requestId), {
-        headers: { "x-goog-api-key": key }, cache: "no-store"
+        headers: { "x-goog-api-key": key }, cache: "no-store", signal: AbortSignal.timeout(30000)
       });
       const interaction = await interactionResponse.json();
       if (!interactionResponse.ok) return Response.json({ error: "تعذر فحص حالة الفيديو لدى Gemini Omni." }, { status: 502 });
@@ -292,7 +292,7 @@ export async function GET(request: Request) {
       const key = process.env.FAL_KEY;
       if (!key || model !== falModel()) return Response.json({ error: "إعداد fal تغيّر أو غير مكتمل." }, { status: 503 });
       const statusResponse = await fetch("https://queue.fal.run/" + model + "/requests/" + requestId + "/status", {
-        headers: { Authorization: "Key " + key }, cache: "no-store"
+        headers: { Authorization: "Key " + key }, cache: "no-store", signal: AbortSignal.timeout(30000)
       });
       const state = await statusResponse.json();
       if (!statusResponse.ok) return Response.json({ error: "تعذر فحص حالة الفيديو لدى fal." }, { status: 502 });
