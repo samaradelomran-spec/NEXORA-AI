@@ -925,3 +925,41 @@ body{background:var(--nx-ink);color:#f7f4ff}
 @media(max-width:1050px){.nx-hero-v2{grid-template-columns:1fr;gap:0;padding-top:35px}.nx-visual-v2{grid-row:1;height:590px}.nx-copy-v2{max-width:760px;margin:0 auto;text-align:center;padding:0}.nx-copy-v2 .nx-landing-eyebrow,.nx-copy-v2 .nx-hero-cta-row,.nx-copy-v2 .nx-hero-meta,.nx-hero-signature{justify-content:center}.nx-copy-v2>p{margin:auto}.nx-pillar-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.nx-landing-v2 .nx-landing-header{height:70px}.nx-hero-v2{padding:24px 18px 60px}.nx-visual-v2{height:410px;margin:0 -18px}.nx-visual-v2 .nx-planet{width:205px;height:205px}.nx-visual-v2 .nx-planet-halo{width:320px;height:320px}.nx-visual-v2 .nx-orbit-ring,.nx-visual-v2 .nx-orbit-back,.nx-visual-v2 .nx-orbit-front{width:370px;height:132px}.nx-visual-v2 .nx-orbit-back,.nx-visual-v2 .nx-orbit-front{border-width:10px}.nx-visual-v2 .nx-m-wave{font-size:300px}.nx-visual-v2 .nx-float-window{min-width:145px;padding:8px 9px;gap:7px}.nx-visual-v2 .nx-float-window b{font-size:8px}.nx-visual-v2 .nx-float-window small{font-size:7px}.nx-visual-v2 .nx-window-icon{width:25px;height:25px}.nx-visual-v2 .nx-window-image{top:8%;right:1%}.nx-visual-v2 .nx-window-video{bottom:7%;left:0}.nx-window-audio{top:20%;left:0}.nx-window-code{bottom:20%;right:0}.nx-planet-caption{top:3%;font-size:7px}.nx-visual-index{bottom:1%;font-size:7px}.nx-copy-v2 h1{font-size:46px;letter-spacing:-1.6px;margin:18px 0 14px}.nx-copy-v2>p{font-size:12px}.nx-copy-v2 .nx-hero-meta{gap:12px;font-size:9px}.nx-hero-signature{margin-top:30px}.nx-intro-v2{margin:32px auto 36px;padding:0 22px}.nx-intro-v2 h2{font-size:30px}.nx-pillar-grid{grid-template-columns:1fr;gap:10px}.nx-pillar-card{min-height:175px;padding:20px}.nx-pillar-card h3{margin-top:20px}.nx-pillars-v2{margin-bottom:65px}.nx-band-v2{margin-left:18px;margin-right:18px}}
 @media(prefers-reduced-motion:reduce){.nx-landing-v2 *{animation:none!important;scroll-behavior:auto!important}}
+
+
+/* NEXORA Studio v3 — focused, premium, task-specific workspaces */
+.nx-studio-page{min-height:100vh;background:radial-gradient(ellipse at 78% 5%,rgba(83,166,203,.13),transparent 34%),radial-gradient(ellipse at 8% 75%,rgba(120,100,205,.09),transparent 32%),#060910;color:#edf5fa}
+.nx-studio-page-header{height:76px;max-width:1600px;margin:auto;padding:0 42px;border-bottom:1px solid rgba(183,218,235,.1);background:rgba(7,11,18,.7);backdrop-filter:blur(22px)}
+.nx-studio-page-brand{font:700 16px Inter,sans-serif;letter-spacing:2px;color:#e9f8ff}
+.nx-studio-page-brand i{font-style:normal;color:#83cfe8;font-size:10px;margin-left:4px}
+.nx-studio-page-content{max-width:1500px;padding:42px 42px 90px}
+.nx-studio-page-eyebrow{font:9px Inter,sans-serif;letter-spacing:2.3px;color:#9bd9ed;text-transform:uppercase;margin:0 0 20px}
+.nx-studio-page .workspace-detail{border:1px solid rgba(157,208,228,.16);border-radius:24px;padding:34px;background:linear-gradient(145deg,rgba(17,29,43,.92),rgba(9,15,25,.96));box-shadow:0 30px 100px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.045)}
+.nx-studio-page .workspace-detail-head{padding-bottom:25px;margin-bottom:26px;border-bottom:1px solid rgba(180,220,239,.1)}
+.nx-studio-page .workspace-detail-head h2{font-size:clamp(27px,3vw,40px);letter-spacing:-.8px;font-weight:550;color:#f1f8fc}
+.nx-studio-page .workspace-detail-head p{font-size:13px;color:#9bb0bf;max-width:700px}
+.nx-studio-page .workspace-detail-icon{width:54px;height:54px;border-radius:17px;background:linear-gradient(145deg,rgba(128,207,231,.18),rgba(152,137,225,.12));border:1px solid rgba(175,226,244,.17);color:#b9eaff}
+.nx-studio-page .image-studio-panel,.nx-studio-page .video-studio-panel,.nx-studio-page .audio-studio-panel,.nx-studio-page .music-studio-panel,.nx-studio-page .creative-studio-panel,.nx-studio-page .ai-chat-panel{border:1px solid rgba(172,214,234,.13);border-radius:19px;background:linear-gradient(150deg,rgba(14,25,38,.95),rgba(8,14,24,.97));padding:27px;box-shadow:inset 0 1px rgba(255,255,255,.035)}
+.nx-studio-page .image-studio-head h3,.nx-studio-page .ai-chat-head h3{font-size:20px;color:#f1f8fc}
+.nx-studio-page .image-studio-head p,.nx-studio-page .image-studio-foot,.nx-studio-page .ai-chat-foot{color:#91a7b8}
+.nx-studio-page .image-prompt-label,.nx-studio-page .creative-controls label,.nx-studio-page .audio-options label,.nx-studio-page .music-controls label,.nx-studio-page .video-engine-select label,.nx-studio-page .image-studio-controls label{color:#c4d6e2}
+.nx-studio-page textarea,.nx-studio-page select,.nx-studio-page input:not([type=checkbox]):not([type=file]){background:#080f1a!important;border:1px solid rgba(157,197,219,.2)!important;border-radius:12px!important;color:#f1f8fc!important}
+.nx-studio-page textarea:focus,.nx-studio-page select:focus{outline:none;border-color:#83cfe8!important;box-shadow:0 0 0 3px rgba(104,190,222,.1)}
+.nx-studio-page .image-generate-btn,.nx-studio-page .ai-chat-form button{background:linear-gradient(115deg,#c7f1ff,#81c5df 58%,#a59be9);color:#06111b;border:0;border-radius:12px;font-weight:750;box-shadow:0 12px 32px rgba(91,183,219,.17)}
+.nx-studio-page .image-generate-btn:disabled,.nx-studio-page .ai-chat-form button:disabled{opacity:.42;filter:grayscale(.4)}
+.nx-studio-page .image-studio-notice,.nx-studio-page .chat-notice{border:1px solid rgba(132,206,232,.2);background:rgba(94,165,197,.08);border-radius:12px;padding:12px 14px;color:#b8ddeb}
+.nx-studio-page .image-result img,.nx-studio-page .video-result video{border-radius:16px;border:1px solid rgba(174,219,238,.17);box-shadow:0 20px 55px #0007}
+.nx-studio-page .creative-result,.nx-studio-page .ai-chat-messages{border:1px solid rgba(166,208,228,.12);background:rgba(3,9,17,.58);border-radius:16px}
+.nx-studio-page .chat-message{border-bottom:1px solid rgba(166,208,228,.08)}
+.nx-studio-page .ai-chat-empty{color:#a9c4d2}
+.nx-studio-page .video-progress{background:rgba(107,188,219,.08);border:1px solid rgba(123,199,226,.16);border-radius:12px;padding:14px}
+.nx-studio-page .nx-studio-back,.nx-studio-page .nx-studio-settings{color:#a9c6d5}
+.nx-studio-page .nx-studio-back:hover,.nx-studio-page .nx-studio-settings:hover{color:#e5f8ff}
+.nx-studio-images .workspace-detail-icon,.nx-studio-images .image-studio-head>span{color:#e2c6ff;background:linear-gradient(145deg,#8f65d72c,#d58cce1b)}
+.nx-studio-videos .workspace-detail-icon,.nx-studio-videos .image-studio-head>span{color:#a9e9ff;background:linear-gradient(145deg,#4eafd52c,#7d8be91b)}
+.nx-studio-audio .workspace-detail-icon,.nx-studio-audio .image-studio-head>span{color:#b6f2db;background:linear-gradient(145deg,#52c69a25,#4b9fbc1b)}
+.nx-studio-coding .workspace-detail-icon,.nx-studio-software .workspace-detail-icon,.nx-studio-web .workspace-detail-icon{color:#c4baff;background:linear-gradient(145deg,#866de52c,#5c91d71b)}
+.nx-studio-games .workspace-detail-icon{color:#ffc99a;background:linear-gradient(145deg,#db92552c,#9e6be11b)}
+.nx-studio-cinema .workspace-detail-icon,.nx-studio-series .workspace-detail-icon{color:#f2c8d7;background:linear-gradient(145deg,#bd72952c,#8665c51b)}
+.nx-studio-assistant .workspace-detail-icon{color:#a8e7ed;background:linear-gradient(145deg,#57bdc52c,#7d8be91b)}
+@media(max-width:700px){.nx-studio-page-header{height:66px;padding:0 16px}.nx-studio-page-content{padding:26px 13px 60px}.nx-studio-page .workspace-detail{padding:17px;border-radius:17px}.nx-studio-page .image-studio-panel,.nx-studio-page .video-studio-panel,.nx-studio-page .audio-studio-panel,.nx-studio-page .music-studio-panel,.nx-studio-page .creative-studio-panel,.nx-studio-page .ai-chat-panel{padding:17px}.nx-studio-page .workspace-detail-head h2{font-size:25px}}
