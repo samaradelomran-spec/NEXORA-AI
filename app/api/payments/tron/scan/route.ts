@@ -25,9 +25,22 @@ export async function GET(request: Request) {
   api.searchParams.set("only_confirmed", "true"); api.searchParams.set("limit", "200"); api.searchParams.set("contract_address", TOKEN);
   const chainRes = await fetch(api, { headers: { "TRON-PRO-API-KEY": tronKey }, cache: "no-store", signal: AbortSignal.timeout(25000) });
   if (!chainRes.ok) return Response.json({ error: "تعذر قراءة سجل TRON. تحقق من مفتاح TronGrid." }, { status: 502 });
-  const chain = await chainRes.json() as { data?: Array<{type?:string;transaction_id?:string;txID?:string;from?:string;to?:string;value?:string;block_timestamp?:number;token_info?:{address?:string;decimals?:number}} > };
   let settled = 0;
-  for (const tx of chain.data || []) {
+  let scanned = 0;
+  let pages = 0;
+  let fingerprint = "";
+  for (let page = 0; page < 3; page++) {
+    if (fingerprint) api.searchParams.set("fingerprint", fingerprint);
+    const chainRes = await fetch(api, { headers: { "TRON-PRO-API-KEY": tronKey }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+    if (!chainRes.ok) return Response.json({ error: "تعذر قراءة سجل TRON. تحقق من مفتاح TronGrid." }, { status: 502 });
+    const chain = await chainRes.json() as {
+      data?: Array<{type?:string;transaction_id?:string;txID?:string;from?:string;to?:string;value?:string;block_timestamp?:number;token_info?:{address?:string;decimals?:number}}>;
+      meta?: { fingerprint?: string };
+    };
+    const transactions = chain.data || [];
+    scanned += transactions.length;
+    pages++;
+    for (const tx of transactions) {
     const txid = tx.transaction_id || tx.txID || "";
     if (tx.type !== "Transfer" || !txid || tx.to !== wallet || (tx.token_info?.address && tx.token_info.address !== TOKEN)) continue;
     if (tx.token_info?.decimals !== undefined && tx.token_info.decimals !== 6) continue;
@@ -39,6 +52,10 @@ export async function GET(request: Request) {
       p_invoice_id: invoice.id, p_txid: txid, p_sender_address: tx.from || "", p_block_timestamp_ms: blockTime, p_confirmed_amount: invoice.usdt_amount
     }), cache: "no-store" });
     if (rpc.ok) { const result = await rpc.json(); if (result?.settled && !result?.duplicate) settled++; }
+    }
+    const nextFingerprint = chain.meta?.fingerprint || "";
+    if (!nextFingerprint || nextFingerprint === fingerprint || transactions.length === 0) break;
+    fingerprint = nextFingerprint;
   }
-  return Response.json({ scanned: (chain.data || []).length, settled });
+  return Response.json({ scanned, settled, pages });
 }
