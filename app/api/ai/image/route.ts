@@ -11,7 +11,7 @@ async function authenticatedUser(request: Request) {
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
   const response = await fetch(url + "/auth/v1/user", {
-    headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store"
+    headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) return null;
   return { user: await response.json() as { id: string; email?: string }, token, url, anon };
@@ -23,7 +23,7 @@ async function recordJob(url: string, token: string, anon: string, ownerId: stri
       method: "POST",
       headers: { apikey: anon, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ owner_id: ownerId, service_type: "image", prompt, status: "completed", result: { provider, model, resolution } }),
-      cache: "no-store"
+      cache: "no-store", signal: AbortSignal.timeout(12000)
     });
   } catch { /* Return the image even if optional history logging is unavailable. */ }
 }
