@@ -85,8 +85,8 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
       const priority = ["runway", "google", "kling", "fal"];
       ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
     } else if (resolution === "2K") {
-      ordered = ordered.filter(([id]) => id !== "luma");
-      const priority = ["fal", "runway", "kling", "google"];
+      ordered = ordered.filter(([id]) => id === "fal");
+      const priority = ["fal"];
       ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
     }
   }
