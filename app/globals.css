@@ -843,3 +843,20 @@ body{background:var(--nx-ink);color:#f7f4ff}
 @keyframes nxUranusDrift{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2deg)}}
 @keyframes nxMDrift{0%,100%{opacity:.42;transform:translate(-50%,-50%) perspective(700px) rotateX(66deg) rotateZ(-21deg) skewX(-13deg)}50%{opacity:.78;transform:translate(-50%,-52%) perspective(700px) rotateX(66deg) rotateZ(-18deg) skewX(-13deg)}}
 @media(max-width:650px){.nx-planet{width:190px;height:190px}.nx-planet-halo{width:300px;height:300px}.nx-orbit-ring{width:350px;height:125px}.nx-orbit-back,.nx-orbit-front{width:350px;height:125px}.nx-m-wave{font-size:280px}.nx-landing:before{font-size:420px}}
+
+
+/* The M is a barely-visible flowing background signature, never printed on the planet */
+.nx-shell,.nx-auth-shell,.nx-studio-page{position:relative;isolation:isolate;overflow:hidden}
+.nx-shell:before,.nx-auth-shell:before,.nx-studio-page:before{content:"M";position:fixed;z-index:-1;pointer-events:none;left:-8vw;top:18vh;font:900 min(68vw,920px)/.8 Inter,sans-serif;letter-spacing:-.16em;color:transparent;-webkit-text-stroke:1px rgba(158,168,255,.028);filter:blur(1.5px);transform:perspective(850px) rotateX(62deg) rotateZ(-19deg) skewX(-12deg);opacity:.65}
+.nx-shell:after,.nx-auth-shell:after,.nx-studio-page:after{content:"";position:fixed;z-index:-1;pointer-events:none;inset:5% -12%;background:repeating-radial-gradient(ellipse at 36% 45%,transparent 0 38px,rgba(143,160,245,.035) 39px 40px,transparent 41px 74px);transform:rotate(-11deg);mask-image:linear-gradient(90deg,transparent,#000 24%,#000 72%,transparent)}
+.nx-brand-globe{border-radius:50%;background:radial-gradient(circle at 28% 20%,#e4fcff,#8bcbe3 17%,#477ca8 48%,#10203b 100%);box-shadow:inset -7px -8px 15px #030817,0 0 23px #66c7e544;overflow:visible}
+.nx-brand-globe:after{content:"";position:absolute;width:52px;height:14px;border:1px solid rgba(157,229,255,.72);border-radius:50%;transform:rotate(-28deg)}
+.nx-brand-globe{font-size:0!important}
+.nx-tile-wave{position:relative;width:100%;height:119px;background:repeating-radial-gradient(ellipse at 50% 55%,transparent 0 10px,rgba(172,160,255,.3) 11px 12px,transparent 13px 23px);background-size:100% 130%;transform:rotate(-15deg);filter:drop-shadow(0 0 18px rgba(125,153,255,.3));opacity:.72}
+.nx-tile-wave:before,.nx-tile-wave:after{content:"";position:absolute;left:12%;right:12%;height:34px;border:1px solid rgba(161,219,255,.52);border-left-color:transparent;border-right-color:transparent;border-radius:50%;transform:rotate(13deg);top:35%}
+.nx-tile-wave:after{top:48%;left:22%;right:5%;border-color:rgba(177,154,255,.35);border-left-color:transparent;border-right-color:transparent;transform:rotate(-10deg)}
+.nx-auth-planet{background:radial-gradient(circle at 28% 20%,#e4fcff,#8bcbe3 17%,#477ca8 48%,#10203b 100%);box-shadow:inset -7px -8px 15px #030817,0 0 23px #66c7e544}
+.nx-auth-planet:after{border-color:rgba(157,229,255,.72)}
+.nx-studio-page-brand span{width:29px;height:29px;border-radius:50%;background:radial-gradient(circle at 28% 20%,#e4fcff,#8bcbe3 17%,#477ca8 48%,#10203b 100%);box-shadow:0 0 18px #66c7e544;position:relative}
+.nx-studio-page-brand span:after{content:"";position:absolute;width:36px;height:10px;border:1px solid rgba(157,229,255,.72);border-radius:50%;transform:rotate(-28deg)}
+@media(max-width:650px){.nx-shell:before,.nx-auth-shell:before,.nx-studio-page:before{font-size:420px;left:-22vw;top:23vh}}
