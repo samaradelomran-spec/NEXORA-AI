@@ -10,7 +10,7 @@ async function getUser(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
-  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store" });
+  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(12000) });
   if (!response.ok) return null;
   return { user: await response.json() as { id: string; email?: string }, token, url, anon };
 }
@@ -30,7 +30,7 @@ async function restJob(url: string, token: string, anon: string, path: string, i
   return fetch(url + "/rest/v1/generation_jobs" + path, {
     ...init,
     headers: { apikey: anon, Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init.headers || {}) },
-    cache: "no-store"
+    cache: "no-store", signal: AbortSignal.timeout(12000)
   });
 }
 
