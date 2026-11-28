@@ -9,7 +9,7 @@ export default function VideoStudio() {
   const [prompt, setPrompt] = useState("");
   const [isPro, setIsPro] = useState(false);
   const [realismBoost, setRealismBoost] = useState(false);
-  const [resolution, setResolution] = useState("2K");
+  const [resolution, setResolution] = useState("1080p");
   const [duration, setDuration] = useState("5");
   const [provider, setProvider] = useState<"fal" | "runway" | "luma" | "google" | "kling" | "auto">("auto");
   const [busy, setBusy] = useState(false);
