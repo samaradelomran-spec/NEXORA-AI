@@ -37,11 +37,8 @@ export default function Home() {
     (studio.title.includes(query) || studio.desc.includes(query))
   ), [active, query]);
 
-  const startStudio = (title: string, id: string) => {
-    setActive(id);
-    setNotice(`تم فتح ${title}. يمكنك الآن إعداد فكرتك وحفظها كمسودة.`);
-    window.setTimeout(() => setNotice(""), 5000);
-    document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const startStudio = (_title: string, id: string) => {
+    window.location.assign(`/studios/${id}`);
   };
 
   return (
