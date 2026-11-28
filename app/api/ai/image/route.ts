@@ -149,8 +149,9 @@ export async function POST(request: Request) {
     if (!image) return Response.json({ error: "لم يرجع المحرك ملف صورة صالحاً." }, { status: 502 });
     const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء صورة", metadata: { provider, model, resolution } });
     if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
-    await recordJob(auth.url, auth.token, auth.anon, auth.user.id, prompt, provider, model, resolution);
-    return Response.json({ image, mimeType, resolution: provider === "stability" ? "model-default" : resolution, model, provider }, { headers: { "Cache-Control": "no-store" } });
+    const outputResolution = provider === "stability" ? "model-default" : provider === "openai" && resolution === "1080p" ? "1536x1024" : resolution;
+    await recordJob(auth.url, auth.token, auth.anon, auth.user.id, prompt, provider, model, outputResolution);
+    return Response.json({ image, mimeType, resolution: outputResolution, model, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "انتهت مهلة إنشاء الصورة أو حدث خطأ غير متوقع. حاول مرة أخرى." }, { status: 500 });
   }
