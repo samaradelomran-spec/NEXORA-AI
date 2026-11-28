@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 export const dynamic = "force-dynamic";
 
 async function authenticate(request: Request) {
@@ -20,15 +21,16 @@ export async function POST(request: Request) {
   if (!serviceKey || !url) return Response.json({ error: "إعداد الخادم غير مكتمل." }, { status: 503 });
 
   try {
-    const body = await request.json() as { userId?: string; amount?: number; description?: string };
+    const body = await request.json() as { userId?: string; amount?: number; description?: string; idempotencyKey?: string };
     if (!body.userId || !/^[0-9a-f-]{36}$/i.test(body.userId)) return Response.json({ error: "معرّف المستخدم غير صالح." }, { status: 400 });
     const amount = Number(body.amount);
     if (!Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1000000) return Response.json({ error: "أدخل عدداً صحيحاً بين -1,000,000 و1,000,000 باستثناء الصفر." }, { status: 400 });
     const description = String(body.description || "تعديل رصيد من لوحة الإدارة").trim().slice(0, 240);
+    const idempotencyKey = typeof body.idempotencyKey === "string" && /^[0-9a-f-]{36}$/i.test(body.idempotencyKey) ? "admin:" + body.idempotencyKey : "admin:" + randomUUID();
     const response = await fetch(url + "/rest/v1/rpc/nexora_adjust_credits", {
       method: "POST",
       headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_owner_id: body.userId, p_amount: amount, p_description: description, p_created_by: user.id, p_transaction_type: "admin_adjustment", p_metadata: { source: "admin_console" } }),
+      body: JSON.stringify({ p_owner_id: body.userId, p_amount: amount, p_description: description, p_created_by: user.id, p_transaction_type: "admin_adjustment", p_idempotency_key: idempotencyKey, p_metadata: { source: "admin_console", idempotency_key: idempotencyKey } }),
       cache: "no-store"
     });
     const result = await response.json().catch(() => null);
