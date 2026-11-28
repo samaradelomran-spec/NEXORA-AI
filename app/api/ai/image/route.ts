@@ -55,6 +55,8 @@ export async function POST(request: Request) {
       if (!key) return Response.json({ error: "Gemini Image غير مربوط. أضف GOOGLE_AI_API_KEY في إعدادات الخادم." }, { status: 503 });
       model = process.env.GEMINI_IMAGE_MODEL || "";
       if (!model.trim()) return Response.json({ error: "أضف GEMINI_IMAGE_MODEL من النماذج المتاحة في حسابك." }, { status: 503 });
+      const supportsHighResolution = /gemini-(?:3\\.1-flash-image|3-pro-image|nano-banana-2\\.1)/.test(model);
+      if ((resolution === "2K" || resolution === "4K") && !supportsHighResolution) return Response.json({ error: "نموذج Gemini المحدد لا يعلن دعم 2K و4K. اختر نموذج Gemini Image يدعم هذه الأحجام أو استخدم الوضع القياسي." }, { status: 400 });
       const imageSize = resolution === "1080p" ? "1K" : resolution;
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
