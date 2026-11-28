@@ -62,7 +62,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-shell nx-auth-shell">
+    <main className="auth-shell nx-auth-shell" dir="rtl" lang="ar">
       <div className="nx-auth-backdrop" />
       <section className="auth-card nx-auth-card">
         <Link href="/" className="auth-back"><ArrowRight size={17} /> العودة إلى NEXORA</Link>
