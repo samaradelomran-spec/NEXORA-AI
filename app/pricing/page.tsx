@@ -57,7 +57,7 @@ export default function PricingPage() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "حدث خطأ."); setBusy(false); }
   }
 
-  return <main className="portal-shell">
+  return <main className="portal-shell" dir="rtl" lang="ar">
     <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">خطط تناسب إبداعك</span><h1>الخطط والاشتراكات</h1><p>ابدأ مجاناً، وانتقل إلى Pro عندما تحتاج مساحة واستخداماً أكبر.</p></div><span className="portal-heading-icon"><Crown size={25} /></span></div>
