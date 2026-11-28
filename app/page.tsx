@@ -12,7 +12,7 @@ export default function Home() {
     <main className="nx-landing" dir="rtl">
       <header className="nx-landing-header">
         <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI">
-          <span className="nx-brand-orb"><i>M</i></span>
+          <span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span>
           <span className="nx-brand-word">NEXORA<span>AI</span></span>
         </Link>
         <nav className="nx-landing-nav" aria-label="التنقل الرئيسي">
