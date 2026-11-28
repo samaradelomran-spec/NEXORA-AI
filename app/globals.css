@@ -819,3 +819,27 @@ body{background:var(--nx-ink);color:#f7f4ff}
 .nx-bottom-strip{border-color:rgba(117,172,220,.18);background:linear-gradient(110deg,#111b2b,#121529)}
 .nx-toast{backdrop-filter:blur(18px);border-color:rgba(175,157,255,.36);box-shadow:0 18px 55px #0008}
 @media(max-width:780px){.nx-content{padding:17px 14px}.nx-hero{border-radius:17px}.nx-prompt-panel{border-radius:15px}}
+
+
+/* Uranus-inspired NEXORA hero planet: no letter on the planet */
+.nx-landing{position:relative}
+.nx-landing:before{content:"M";position:absolute;z-index:0;pointer-events:none;top:12%;left:-7%;font:900 clamp(420px,76vw,1080px)/.8 Inter,sans-serif;letter-spacing:-.12em;color:transparent;-webkit-text-stroke:1px rgba(154,169,255,.035);transform:perspective(900px) rotateX(58deg) rotateZ(-17deg) skewX(-13deg);filter:blur(1.2px);opacity:.7;mask-image:linear-gradient(110deg,transparent 3%,#000 35%,#000 70%,transparent 98%)}
+.nx-landing:after{content:"";position:absolute;z-index:0;pointer-events:none;top:18%;left:-8%;width:118%;height:420px;opacity:.17;background:repeating-radial-gradient(ellipse at 42% 50%,transparent 0 35px,rgba(141,164,255,.13) 36px 37px,transparent 38px 68px);transform:rotate(-12deg);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 78%,transparent)}
+.nx-landing-header,.nx-landing-hero,.nx-landing-intro,.nx-capabilities,.nx-studio-band,.nx-landing-footer{position:relative;z-index:1}
+.nx-brand-orb.nx-uranus-mark{background:radial-gradient(circle at 29% 23%,#e3fbff 0%,#9ad9ed 12%,#568eb4 35%,#253f69 68%,#0b152b 100%);box-shadow:inset -7px -9px 15px #030b19,inset 4px 4px 15px #e2ffff66,0 0 24px #69c5e955}
+.nx-brand-orb.nx-uranus-mark:after{width:49px;height:13px;border-color:#9fe9ff99;transform:rotate(-35deg)}
+.nx-brand-orb.nx-uranus-mark span{position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(8deg,transparent 0 7px,rgba(215,250,255,.1) 8px 9px,transparent 10px 17px)}
+.nx-planet-halo{width:390px;height:390px;background:radial-gradient(circle,rgba(102,190,225,.25),rgba(76,126,185,.13) 45%,transparent 73%);filter:blur(15px)}
+.nx-planet{width:260px;height:260px;background:radial-gradient(circle at 31% 20%,#f1ffff 0%,#b9eaf2 7%,#83c4dc 19%,#4c8db5 40%,#285078 67%,#0b1a35 100%);box-shadow:inset -29px -24px 48px #030a19,inset 10px 8px 30px #e8ffff77,0 0 70px #6cc9e955,0 0 155px #4e87d633;animation:nxUranusDrift 11s ease-in-out infinite}
+.nx-planet:before{inset:3% 2%;border-radius:50%;background:repeating-linear-gradient(178deg,transparent 0 12px,rgba(229,253,255,.12) 13px 15px,transparent 16px 27px,rgba(18,49,89,.12) 28px 30px);filter:blur(1.5px);transform:rotate(-8deg)}
+.nx-planet-shine{background:radial-gradient(ellipse at 27% 20%,rgba(255,255,255,.66),transparent 31%),linear-gradient(125deg,rgba(255,255,255,.2),transparent 43% 66%,rgba(2,9,24,.72))}
+.nx-planet-bands{position:absolute;inset:0;border-radius:50%;background:linear-gradient(174deg,transparent 18%,rgba(224,251,255,.12) 20%,transparent 23%,transparent 38%,rgba(10,41,73,.16) 41%,transparent 44%,transparent 62%,rgba(216,248,255,.1) 65%,transparent 69%);filter:blur(4px);mix-blend-mode:screen}
+.nx-orbit-ring{width:480px;height:170px;border-radius:50%;pointer-events:none}
+.nx-orbit-back{border:12px solid transparent;border-top-color:rgba(161,226,248,.72);border-bottom-color:rgba(102,170,218,.5);box-shadow:0 -3px 17px #8adfff44,0 5px 18px #3e81b955;transform:translate(-50%,-50%) rotate(-28deg) scaleY(.76);z-index:1;filter:drop-shadow(0 0 7px #80d9ff55)}
+.nx-orbit-front{border:12px solid transparent;border-left-color:rgba(180,230,255,.86);border-right-color:rgba(124,197,241,.75);transform:translate(-50%,-50%) rotate(-28deg) scaleY(.76);z-index:3;clip-path:inset(48% 0 0 0);filter:drop-shadow(0 0 9px #83dfff99)}
+.nx-m-wave{position:absolute;z-index:0;left:50%;top:50%;transform:translate(-50%,-50%) perspective(700px) rotateX(66deg) rotateZ(-21deg) skewX(-13deg);font:900 410px/.8 Inter,sans-serif;letter-spacing:-.14em;color:transparent;-webkit-text-stroke:1px rgba(185,173,255,.055);text-shadow:0 0 45px rgba(137,144,255,.035);filter:blur(.45px);pointer-events:none;animation:nxMDrift 13s ease-in-out infinite}
+.nx-hero-visual>*{z-index:2}.nx-hero-visual .nx-m-wave{z-index:0}
+.nx-star{background:#c9f4ff;box-shadow:0 0 12px 3px #8ddfff77}
+@keyframes nxUranusDrift{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2deg)}}
+@keyframes nxMDrift{0%,100%{opacity:.42;transform:translate(-50%,-50%) perspective(700px) rotateX(66deg) rotateZ(-21deg) skewX(-13deg)}50%{opacity:.78;transform:translate(-50%,-52%) perspective(700px) rotateX(66deg) rotateZ(-18deg) skewX(-13deg)}}
+@media(max-width:650px){.nx-planet{width:190px;height:190px}.nx-planet-halo{width:300px;height:300px}.nx-orbit-ring{width:350px;height:125px}.nx-orbit-back,.nx-orbit-front{width:350px;height:125px}.nx-m-wave{font-size:280px}.nx-landing:before{font-size:420px}}
