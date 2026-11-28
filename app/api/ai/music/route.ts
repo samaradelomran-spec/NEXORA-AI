@@ -46,6 +46,9 @@ export async function POST(request: Request) {
     if (!model?.trim()) return Response.json({ error: kind === "sfx" ? "أضف RUNWAY_SFX_MODEL من النماذج المتاحة في حسابك." : "أضف RUNWAY_MUSIC_MODEL من النماذج المتاحة في حسابك." }, { status: 503 });
     const endpoint = kind === "sfx" ? "sound_effect" : "text_to_music";
     const requestBody = kind === "sfx" ? { model, promptText: prompt, duration, loop: false, outputFormat: "mp3" } : { model, promptText: prompt, duration, instrumental: Boolean(body.instrumental) };
+    const jobId = randomUUID();
+    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: kind === "sfx" ? "إنشاء مؤثر صوتي" : "إنشاء موسيقى", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
+    if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
     const submitted = await fetch("https://api.dev.runwayml.com/v1/" + endpoint, {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Runway-Version": "2024-11-06" },
@@ -54,19 +57,16 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(50000)
     });
     const data = await submitted.json();
-    if (!submitted.ok || !data.id) return Response.json({ error: "تعذر إرسال الصوت إلى Runway. تحقق من المفتاح والنموذج والرصيد." }, { status: 502 });
-
-    const jobId = randomUUID();
+    if (!submitted.ok || !data.id) {
+      const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط إرسال مهمة موسيقية فاشلة", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
+      if (!refund.ok) return Response.json({ error: refund.error }, { status: refund.status });
+      return Response.json({ error: "تعذر إرسال الصوت إلى Runway. أُعيدت نقاطك." }, { status: 502 });
+    }
     const saved = await jobsRest(auth.url, auth.token, auth.anon, "", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: kind === "sfx" ? "sound_effect" : "music", prompt, status: "queued", result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
     });
     if (!saved.ok) return Response.json({ error: "تم إرسال الموسيقى لكن تعذر تسجيل المهمة في حسابك." }, { status: 500 });
-    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: kind === "sfx" ? "إنشاء مؤثر صوتي" : "إنشاء موسيقى", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
-    if (!charge.ok) {
-      await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider: "runway", model, request_id: data.id, provider_error: charge.error } }) });
-      return Response.json({ error: charge.error }, { status: charge.status });
-    }
     await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } }) });
     return Response.json({ jobId, status: "PENDING" });
   } catch {
