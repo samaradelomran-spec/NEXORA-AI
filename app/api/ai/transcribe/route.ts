@@ -44,6 +44,9 @@ export async function POST(request: Request) {
     if (provider === "deepgram") {
       const key = process.env.DEEPGRAM_API_KEY;
       if (!key) return json({ error: "Deepgram غير مربوط. أضف DEEPGRAM_API_KEY في إعدادات الخادم." }, 503);
+      const operationId = randomUUID();
+      const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", idempotencyKey: operationId, metadata: { provider, model: "nova-3" } });
+      if (!charge.ok) return json({ error: charge.error }, charge.status);
       const response = await fetch("https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true", {
         method: "POST",
         headers: { Authorization: "Token " + key, "Content-Type": file.type || "application/octet-stream" },
@@ -52,11 +55,17 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(110000)
       });
       const data = await response.json();
-      if (!response.ok) return json({ error: "تعذر تفريغ الملف عبر Deepgram. تحقق من المفتاح والصيغة والرصيد." }, 502);
+      if (!response.ok) {
+        const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط تفريغ Deepgram فشل", idempotencyKey: operationId, metadata: { provider, model: "nova-3" } });
+        if (!refund.ok) return json({ error: refund.error }, refund.status);
+        return json({ error: "تعذر تفريغ الملف عبر Deepgram. أُعيدت نقاطك." }, 502);
+      }
       const transcript = data.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
-      if (!transcript) return json({ error: "لم يتم التعرف على كلام واضح في الملف." }, 422);
-      const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", metadata: { provider, model: "nova-3" } });
-      if (!charge.ok) return json({ error: charge.error }, charge.status);
+      if (!transcript) {
+        const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط ملف بلا كلام واضح", idempotencyKey: operationId, metadata: { provider, model: "nova-3" } });
+        if (!refund.ok) return json({ error: refund.error }, refund.status);
+        return json({ error: "لم يتم التعرف على كلام واضح. أُعيدت نقاطك." }, 422);
+      }
       return json({ status: "COMPLETED", provider, transcript });
     }
 
@@ -72,6 +81,9 @@ export async function POST(request: Request) {
     const uploaded = await upload.json();
     if (!upload.ok || !uploaded.upload_url) return json({ error: "تعذر رفع الملف إلى AssemblyAI. تحقق من المفتاح وحجم الملف." }, 502);
 
+    const jobId = randomUUID();
+    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", idempotencyKey: jobId, metadata: { provider, requestId: "pending", jobId } });
+    if (!charge.ok) return json({ error: charge.error }, charge.status);
     const submitted = await fetch("https://api.assemblyai.com/v2/transcript", {
       method: "POST",
       headers: { authorization: key, "content-type": "application/json" },
@@ -80,18 +92,16 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(50000)
     });
     const task = await submitted.json();
-    if (!submitted.ok || !task.id) return json({ error: "تعذر إرسال الملف إلى AssemblyAI للتفريغ." }, 502);
-    const jobId = randomUUID();
+    if (!submitted.ok || !task.id) {
+      const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط إرسال تفريغ AssemblyAI فشل", idempotencyKey: jobId, metadata: { provider, jobId } });
+      if (!refund.ok) return json({ error: refund.error }, refund.status);
+      return json({ error: "تعذر إرسال الملف إلى AssemblyAI. أُعيدت نقاطك." }, 502);
+    }
     const saved = await jobsRest(auth.url, auth.token, auth.anon, "", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: "audio", prompt: "تفريغ صوت: " + file.name.slice(0, 180), status: "queued", result: { provider, request_id: task.id } })
     });
     if (!saved.ok) return json({ error: "أُرسلت مهمة التفريغ لكن تعذر حفظها في حسابك." }, 500);
-    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", idempotencyKey: jobId, metadata: { provider, requestId: task.id, jobId } });
-    if (!charge.ok) {
-      await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider, request_id: task.id, provider_error: charge.error } }) });
-      return json({ error: charge.error }, charge.status);
-    }
     await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider, request_id: task.id, credit_amount: creditAmount, credit_charge_id: jobId } }) });
     return json({ status: "IN_PROGRESS", provider, jobId });
   } catch {
