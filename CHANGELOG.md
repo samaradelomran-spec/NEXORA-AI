@@ -1,5 +1,23 @@
 # NEXORA AI — Changelog
 
+## 1.2.0 — 2026-11-29
+
+### Credit and payment hardening
+- Require idempotency keys for all server-side credit adjustments and reject mismatched replays.
+- Validate TRON transaction hashes, sender addresses, transfer timestamps, and positive confirmed amounts before invoice settlement.
+- Compare transaction hashes case-insensitively to prevent duplicate settlement through mixed-case hashes.
+
+### Reliability
+- Added bounded timeouts to AI authentication and generation-job history requests across chat, image, audio, video, music, and transcription routes.
+- Added an ordered Supabase migration guide with post-application verification SQL.
+
+### Validation status
+- The 1.2.0 code is awaiting its CI build.
+- Database migration files are committed to GitHub but have not been applied to Supabase yet.
+- Live OAuth, provider, and TRON end-to-end tests remain blocked on connected services and credentials.
+
+---
+
 ## 1.1.0 — 2026-11-28
 
 ### Security and reliability
