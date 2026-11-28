@@ -22,7 +22,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
   const initialPrompt = studio === "assistant" ? (query.prompt || "").slice(0, 12000) : "";
   const item = studios[studio];
   if (!item) notFound();
-  return <main className="nx-studio-page" dir="rtl">
+  return <main className={`nx-studio-page nx-studio-${studio}`} dir="rtl">
     <header className="nx-studio-page-header">
       <Link href="/workspace" className="nx-studio-back"><ArrowRight size={16}/> مساحة العمل</Link>
       <Link href="/" className="nx-studio-page-brand"><span aria-hidden="true" />NEXORA <i>AI</i></Link>
