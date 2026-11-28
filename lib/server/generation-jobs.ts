@@ -28,7 +28,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
       }
     }
     const subscriptionResponse = await fetch(
-      args.url + "/rest/v1/subscriptions?owner_id=eq." + args.ownerId + "&select=plan,status&limit=1",
+      args.url + "/rest/v1/subscriptions?owner_id=eq." + encodeURIComponent(args.ownerId) + "&select=plan,status&limit=1",
       { headers, cache: "no-store", signal: AbortSignal.timeout(12000) }
     );
     let plan: "free" | "pro" = "free";
@@ -51,7 +51,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
 
     const midnight = new Date();
     midnight.setUTCHours(0, 0, 0, 0);
-    const query = "?owner_id=eq." + args.ownerId +
+    const query = "?owner_id=eq." + encodeURIComponent(args.ownerId) +
       "&service_type=eq." + encodeURIComponent(args.serviceType) +
       "&created_at=gte." + encodeURIComponent(midnight.toISOString()) +
       "&status=in.(processing,queued,completed)&select=id";
