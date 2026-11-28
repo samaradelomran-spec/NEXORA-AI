@@ -83,7 +83,7 @@ export default function CreditsPage() {
     catch { setNotice("تعذر النسخ تلقائياً؛ حدّد النص وانسخه يدوياً."); }
   }
 
-  return <main className="portal-shell">
+  return <main className="portal-shell" dir="rtl" lang="ar">
     <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
       <div className="portal-heading"><div><span className="section-kicker">رصيدك في المنصة</span><h1>النقاط والمحفظة</h1><p>اشترِ النقاط عبر USDT على شبكة TRON (TRC20)، وتابع رصيدك وسجل الحركات.</p></div><span className="portal-heading-icon"><Wallet size={25} /></span></div>
