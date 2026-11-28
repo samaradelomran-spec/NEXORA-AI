@@ -89,6 +89,8 @@ export async function GET(request: Request) {
     const rows = await lookup.json();
     const job = rows?.[0];
     if (!job || job.result?.provider !== "runway") return Response.json({ error: "المهمة غير موجودة في حسابك." }, { status: 404 });
+    if (job.status === "completed") return Response.json({ status: "COMPLETED", audioUrl: job.result?.audio_url || null });
+    if (job.status === "failed") return Response.json({ status: "FAILED", error: job.result?.provider_error || "فشل إنشاء الصوت." });
     const requestId = job.result?.request_id;
     if (!requestId) return Response.json({ error: "بيانات مهمة الموسيقى غير مكتملة." }, { status: 409 });
 
