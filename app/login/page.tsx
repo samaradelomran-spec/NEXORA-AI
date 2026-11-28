@@ -66,7 +66,7 @@ export default function LoginPage() {
       <div className="nx-auth-backdrop" />
       <section className="auth-card nx-auth-card">
         <Link href="/" className="auth-back"><ArrowRight size={17} /> العودة إلى NEXORA</Link>
-        <div className="nx-auth-logo"><span className="nx-auth-orb">M</span><b>NEXORA <i>AI</i></b></div>
+        <div className="nx-auth-logo"><span className="nx-auth-orb nx-auth-planet" aria-hidden="true" /><b>NEXORA <i>AI</i></b></div>
         <p className="auth-kicker">YOUR CREATIVE SPACE</p>
         <h1>{mode === "login" ? "مرحباً بعودتك." : "ابدأ رحلتك."}</h1>
         <p className="auth-subtitle">{mode === "login" ? "سجّل الدخول وتابع أعمالك من حيث توقفت." : "أنشئ حساب NEXORA وابدأ ببناء أفكارك."}</p>
