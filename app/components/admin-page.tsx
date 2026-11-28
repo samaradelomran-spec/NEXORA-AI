@@ -6,6 +6,8 @@ import { Activity, ArrowLeft, CreditCard, LoaderCircle, ShieldCheck, Users, Wall
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 
 type Payment = { id: string; owner_id: string; package_code: string; credits: number; usdt_amount: string; status: string; txid: string | null; created_at: string };
+type SystemCheck = { id: string; label: string; configured: boolean; required: string[]; note: string };
+type SystemStatus = { status: string; summary: { configured: number; total: number }; checks: SystemCheck[]; providers: { id: string; name: string; configured: boolean; integrated: boolean }[]; verification: string; checkedAt: string };
 type AdminData = {
   counts: { users: number; jobs: number; completedJobs: number; activeSubscriptions: number };
   users: { id: string; email: string; displayName: string; createdAt: string; plan: string; subscriptionStatus: string }[];
@@ -15,6 +17,7 @@ type AdminData = {
 
 export default function AdminPage() {
   const [data, setData] = useState<AdminData | null>(null);
+  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -34,6 +37,8 @@ export default function AdminPage() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "تعذر تحميل لوحة الإدارة.");
         setData(result as AdminData);
+        const statusResponse = await fetch("/api/system/status", { cache: "no-store" });
+        if (statusResponse.ok) setSystemStatus(await statusResponse.json() as SystemStatus);
         const paymentResponse = await fetch("/api/admin/payments", { headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store" });
         if (paymentResponse.ok) { const paymentData = await paymentResponse.json(); setPayments(paymentData.payments || []); }
       } catch (err) { setError(err instanceof Error ? err.message : "حدث خطأ."); }
@@ -48,7 +53,7 @@ export default function AdminPage() {
     if (!session?.access_token) { setCreditMessage("انتهت الجلسة. سجّل الدخول مجدداً."); return; }
     setCreditBusy(true); setCreditMessage("");
     try {
-      const response = await fetch("/api/admin/credits", { method: "POST", headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ userId: creditUserId.trim(), amount: Number(creditAmount), description: "تعديل رصيد من لوحة الإدارة" }) });
+      const response = await fetch("/api/admin/credits", { method: "POST", headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ userId: creditUserId.trim(), amount: Number(creditAmount), description: "تعديل رصيد من لوحة الإدارة", idempotencyKey: crypto.randomUUID() }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "تعذر تعديل الرصيد.");
       setCreditMessage("تم تحديث الرصيد. الرصيد الجديد: " + result.balance + " نقطة.");
@@ -59,10 +64,11 @@ export default function AdminPage() {
   return <main className="portal-shell" dir="rtl" lang="ar">
     <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
-      <div className="portal-heading"><div><span className="section-kicker">إدارة المنصة</span><h1>لوحة الإدارة</h1><p>نظرة عامة على الحسابات والاشتراكات وعمليات التوليد.</p></div><span className="portal-heading-icon"><ShieldCheck size={25} /></span></div>
+      <div className="portal-heading"><div><span className="section-kicker">NEXORA · PRIVATE OPERATIONS</span><h1>NEXORA MASTER CONTROL</h1><p>مركز التحكم الخاص بالمنصة: المستخدمون، المدفوعات، النقاط، محركات الذكاء الاصطناعي وحالة الخدمات.</p></div><span className="portal-heading-icon"><ShieldCheck size={25} /></span></div>
       {loading && <p className="project-empty"><LoaderCircle size={20} className="spin" /> جارٍ تحميل لوحة الإدارة...</p>}
       {error && <div className="engine-notice"><ShieldCheck size={18} /><div><b>تعذر فتح لوحة الإدارة</b><p>{error} لإتاحة حساب مسؤول، أضف بريده إلى NEXORA_ADMIN_EMAILS ومفتاح SUPABASE_SERVICE_ROLE_KEY إلى متغيرات الخادم فقط.</p></div></div>}
       {data && <>
+        {systemStatus && <section className="settings-section"><h2><Activity size={18} /> صحة المنصة ومحركات التوليد</h2><p className="admin-note">هذه قراءة لإعدادات الخادم فقط، وليست اختبار اتصال حي أو ضماناً لنجاح التوليد. آخر فحص: {new Date(systemStatus.checkedAt).toLocaleString("ar")}</p><div className="admin-stat-grid"><div><ShieldCheck size={18} /><strong>{systemStatus.summary.configured}/{systemStatus.summary.total}</strong><span>فحوصات إعداد مكتملة</span></div><div><Activity size={18} /><strong>{systemStatus.providers.filter((item) => item.configured).length}/{systemStatus.providers.length}</strong><span>مزودات مفاتيحها ونماذجها مهيأة</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>الخدمة</th><th>الإعداد</th><th>المتطلبات / الملاحظة</th></tr></thead><tbody>{systemStatus.checks.map((check) => <tr key={check.id}><td>{check.label}</td><td>{check.configured ? "مهيأ" : "يحتاج إعداد"}</td><td>{check.note} {!check.configured && check.required.length > 0 ? " · المطلوب: " + check.required.join("، ") : ""}</td></tr>)}</tbody></table></div><h3>مزودات الذكاء الاصطناعي</h3><div className="admin-provider-grid">{systemStatus.providers.map((provider) => <div className="admin-provider-row" key={provider.id}><span>{provider.name}</span><b>{provider.configured ? "مهيأ" : "غير مهيأ"}</b></div>)}</div></section>}
         <div className="admin-stat-grid"><div><Users size={18} /><strong>{data.counts.users}</strong><span>حسابات محمّلة (حتى 100)</span></div><div><CreditCard size={18} /><strong>{data.counts.activeSubscriptions}</strong><span>اشتراكات مدفوعة نشطة</span></div><div><Activity size={18} /><strong>{data.counts.jobs}</strong><span>آخر 100 عملية</span></div><div><ShieldCheck size={18} /><strong>{data.counts.completedJobs}</strong><span>عمليات مكتملة</span></div></div>
         <section className="settings-section"><h2><Wallet size={18} /> إدارة رصيد النقاط</h2><p className="admin-note">أدخل معرّف حساب المستخدم من جدول المستخدمين، ثم أضف نقاطاً أو اخصمها. كل تعديل يُسجّل في سجل مالي.</p><div className="admin-credit-controls"><input aria-label="معرّف المستخدم" placeholder="معرّف المستخدم UUID" value={creditUserId} onChange={(event) => setCreditUserId(event.target.value)} /><input aria-label="عدد النقاط" type="number" step="1" value={creditAmount} onChange={(event) => setCreditAmount(event.target.value)} /><button type="button" className="pricing-primary" disabled={creditBusy || !creditUserId.trim() || !Number.isInteger(Number(creditAmount)) || Number(creditAmount) === 0} onClick={() => void adjustCredits()}>{creditBusy ? "جارٍ التحديث..." : "تحديث الرصيد"}</button></div>{creditMessage && <p className="project-message">{creditMessage}</p>}<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>معرّف الحساب</th><th>البريد</th><th>الخطة</th></tr></thead><tbody>{data.users.map((account) => <tr key={account.id}><td><code>{account.id}</code></td><td>{account.email}</td><td>{account.plan}</td></tr>)}</tbody></table></div></section>
         <section className="settings-section"><h2><ShieldCheck size={18} /> حدود الاستخدام اليومية</h2><p className="admin-note">هذه الحدود الابتدائية لكل أداة؛ يمكن تعديلها في جدول plan_limits داخل Supabase.</p><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>الخطة</th><th>الأداة</th><th>الحد اليومي</th></tr></thead><tbody>{data.limits.map((limit) => <tr key={limit.plan + limit.service_type}><td>{limit.plan === "pro" ? "Pro" : "Free"}</td><td>{limit.service_type}</td><td>{limit.daily_generation_limit}</td></tr>)}</tbody></table></div></section>
