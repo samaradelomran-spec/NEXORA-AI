@@ -1133,3 +1133,17 @@ body{background:var(--nx-bg);color:var(--nx-text)}
  .nx-studio-grid{grid-template-columns:1fr}
  .nx-hero h1{font-size:28px}
 }
+
+/* Specialized studio controls */
+.creative-studio-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:0 0 17px}
+.creative-studio-options label{display:flex;flex-direction:column;gap:8px;font-size:11px;color:#b6cbd6}
+.creative-studio-options select{width:100%;min-height:43px;padding:0 12px;background:#08121b;color:#eaf6fa;border:1px solid rgba(157,197,219,.17);border-radius:10px;outline:none}
+.creative-studio-options select:focus{border-color:#83cfe8;box-shadow:0 0 0 3px rgba(104,190,222,.1)}
+.creative-studio-coding .image-studio-head>span{color:#c6baff;background:rgba(137,117,220,.12)}
+.creative-studio-software .image-studio-head>span{color:#a9d9ff;background:rgba(91,155,211,.12)}
+.creative-studio-web .image-studio-head>span{color:#9ee5ef;background:rgba(85,182,196,.12)}
+.creative-studio-games .image-studio-head>span{color:#ffc99a;background:rgba(220,145,78,.12)}
+.creative-studio-cinema .image-studio-head>span{color:#f3c2d2;background:rgba(199,111,145,.12)}
+.creative-studio-series .image-studio-head>span{color:#d7c2ff;background:rgba(152,111,199,.12)}
+.creative-studio-options label{font-size:10px}
+@media(max-width:600px){.creative-studio-options{grid-template-columns:1fr;gap:10px}}
