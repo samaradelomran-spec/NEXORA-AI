@@ -148,7 +148,7 @@ begin
      or p_block_timestamp_ms > (extract(epoch from inv.expires_at) * 1000)::bigint then
     return jsonb_build_object('settled', false, 'reason', 'outside_invoice_window');
   end if;
-  if exists (select 1 from public.payment_invoices where txid = p_txid and id <> p_invoice_id) then
+  if exists (select 1 from public.payment_invoices where lower(txid) = lower(p_txid) and id <> p_invoice_id) then
     return jsonb_build_object('settled', false, 'reason', 'transaction_already_used');
   end if;
 
