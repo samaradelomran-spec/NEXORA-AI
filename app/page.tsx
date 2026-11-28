@@ -1,81 +1,39 @@
-import Link from "next/link";
-import { ArrowUpLeft, AudioLines, Code2, Image as ImageIcon, Layers3, ShieldCheck, Sparkles, Video, WandSparkles, Orbit, Cpu, Command } from "lucide-react";
+"use client";
 
-const pillars = [
-  { icon: Sparkles, number: "01", title: "فخامة هادئة", copy: "مساحات نظيفة، تفاصيل دقيقة، وتجربة تمنحك شعوراً بالثقة." },
-  { icon: Orbit, number: "02", title: "عالم سينمائي", copy: "هوية كونية آسرة وكوكب أورانوس ثلاثي الأبعاد بحلقاته المائلة." },
-  { icon: Cpu, number: "03", title: "تقنية مستقبلية", copy: "طبقات زجاجية ذكية وتفاصيل ضوئية محسوبة دون ازدحام." },
-  { icon: Command, number: "04", title: "ابتكار مستقل", copy: "لغة بصرية أصلية تجمع الإبداع والقوة في تجربة واحدة." }
-];
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowUpLeft, ArrowUpRight, AudioLines, Code2, Image as ImageIcon, Layers3, ShieldCheck, Sparkles, Video, Orbit, Cpu, Command, ChevronDown } from "lucide-react";
+
+type Locale = "en" | "ar" | "fr" | "es" | "de";
+const copy = {
+  en: {nav:["Vision","Experience","Pricing"],login:"Sign in",start:"Get started",eyebrow:"INTELLIGENCE, REIMAGINED",title:"Ideas beyond imagination.",title2:"Made real.",desc:"NEXORA is more than a collection of tools. It is a unified AI universe designed to give your ideas room to become reality.",enter:"Explore NEXORA",plans:"Explore plans",trust:"More control over your projects",meta:"CREATE · PRODUCE · BUILD",caption:"A NEW CREATIVE UNIVERSE",intro:"FOUR DIMENSIONS. ONE IDENTITY.",h2:"Four perspectives. One experience.",p:"Design excellence, cinematic atmosphere, technical precision, and independent innovation — the four pillars of NEXORA.",pillars:[["Quiet luxury","Clean space, considered details, and an experience built to inspire confidence."],["A cinematic universe","An icy-blue Uranus-inspired world with elegant tilted rings."],["Future-ready technology","Intelligent glass layers and carefully balanced light."],["Independent creativity","An original visual identity built for limitless ideas."]],band:"One universe. Many possibilities.",bandTitle:"Start with an idea.\nLet NEXORA take it further.",bandDesc:"Specialized studios for every task, brought together in one coherent creative system.",bandLink:"Discover the workspace",footer:"All rights reserved."},
+  ar: {nav:["الرؤية","التجربة","الأسعار"],login:"تسجيل الدخول",start:"ابدأ الآن",eyebrow:"ذكاء اصطناعي برؤية جديدة",title:"أفكار تتجاوز الخيال،",title2:"تصبح حقيقة.",desc:"NEXORA أكثر من مجرد مجموعة أدوات. إنها عالم موحّد للذكاء الاصطناعي يمنح أفكارك مساحة لتتحول إلى واقع.",enter:"اكتشف NEXORA",plans:"اكتشف الخطط",trust:"تحكم أوضح بمشاريعك",meta:"إبداع · إنتاج · بناء",caption:"عالم إبداعي جديد",intro:"أربع أبعاد. هوية واحدة.",h2:"أربع رؤى، في تجربة واحدة.",p:"تميّز التصميم، والأجواء السينمائية، والدقة التقنية، والابتكار المستقل — ركائز NEXORA الأربع.",pillars:[["فخامة هادئة","مساحات نظيفة وتفاصيل دقيقة وتجربة تبعث على الثقة."],["عالم سينمائي","عالم أزرق جليدي مستوحى من أورانوس بحلقات مائلة."],["تقنية مستقبلية","طبقات زجاجية ذكية وإضاءة متوازنة بعناية."],["ابتكار مستقل","هوية بصرية أصلية لأفكار بلا حدود."]],band:"عالم واحد. احتمالات كثيرة.",bandTitle:"ابدأ بفكرتك.\nودع NEXORA توسّع آفاقها.",bandDesc:"استوديوهات متخصصة لكل مهمة ضمن منظومة إبداعية متناسقة.",bandLink:"اكتشف مساحة العمل",footer:"جميع الحقوق محفوظة."},
+  fr: {nav:["Vision","Expérience","Tarifs"],login:"Connexion",start:"Commencer",eyebrow:"L’INTELLIGENCE RÉINVENTÉE",title:"Des idées sans limites.",title2:"Rendues réelles.",desc:"NEXORA est plus qu’un ensemble d’outils. C’est un univers d’IA unifié qui donne à vos idées l’espace nécessaire pour devenir réalité.",enter:"Explorer NEXORA",plans:"Voir les offres",trust:"Un meilleur contrôle de vos projets",meta:"CRÉER · PRODUIRE · CONSTRUIRE",caption:"UN NOUVEL UNIVERS CRÉATIF",intro:"QUATRE DIMENSIONS. UNE IDENTITÉ.",h2:"Quatre visions. Une expérience.",p:"Excellence du design, atmosphère cinématographique, précision technique et innovation indépendante : les quatre piliers de NEXORA.",pillars:[["Luxe discret","Des espaces épurés et des détails soignés."],["Un univers cinéma","Un monde bleu glacé inspiré d’Uranus et ses anneaux inclinés."],["Technologie du futur","Des couches de verre intelligentes et une lumière maîtrisée."],["Créativité indépendante","Une identité visuelle originale pour des idées sans limites."]],band:"Un univers. Mille possibilités.",bandTitle:"Commencez par une idée.\nNEXORA ira plus loin.",bandDesc:"Des studios spécialisés réunis dans un système créatif cohérent.",bandLink:"Découvrir l’espace",footer:"Tous droits réservés."},
+  es: {nav:["Visión","Experiencia","Precios"],login:"Iniciar sesión",start:"Comenzar",eyebrow:"INTELIGENCIA REIMAGINADA",title:"Ideas sin límites.",title2:"Hechas realidad.",desc:"NEXORA es más que un conjunto de herramientas. Es un universo de IA unificado que da espacio a tus ideas para convertirse en realidad.",enter:"Explorar NEXORA",plans:"Ver planes",trust:"Más control sobre tus proyectos",meta:"CREAR · PRODUCIR · CONSTRUIR",caption:"UN NUEVO UNIVERSO CREATIVO",intro:"CUATRO DIMENSIONES. UNA IDENTIDAD.",h2:"Cuatro perspectivas. Una experiencia.",p:"Excelencia en diseño, atmósfera cinematográfica, precisión técnica e innovación independiente: los pilares de NEXORA.",pillars:[["Lujo discreto","Espacios limpios y detalles cuidados."],["Un universo cinematográfico","Un mundo azul helado inspirado en Urano y sus anillos inclinados."],["Tecnología del futuro","Capas de vidrio inteligentes e iluminación equilibrada."],["Creatividad independiente","Una identidad visual original para ideas ilimitadas."]],band:"Un universo. Muchas posibilidades.",bandTitle:"Empieza con una idea.\nNEXORA la llevará más lejos.",bandDesc:"Estudios especializados reunidos en un sistema creativo coherente.",bandLink:"Descubrir el espacio",footer:"Todos los derechos reservados."},
+  de: {nav:["Vision","Erlebnis","Preise"],login:"Anmelden",start:"Loslegen",eyebrow:"INTELLIGENZ NEU GEDACHT",title:"Ideen ohne Grenzen.",title2:"Werden Wirklichkeit.",desc:"NEXORA ist mehr als eine Sammlung von Tools. Es ist ein vereintes KI-Universum, das deinen Ideen Raum gibt, Wirklichkeit zu werden.",enter:"NEXORA entdecken",plans:"Pläne ansehen",trust:"Mehr Kontrolle über deine Projekte",meta:"KREIEREN · PRODUZIEREN · ENTWICKELN",caption:"EIN NEUES KREATIVES UNIVERSUM",intro:"VIER DIMENSIONEN. EINE IDENTITÄT.",h2:"Vier Perspektiven. Ein Erlebnis.",p:"Exzellentes Design, filmische Atmosphäre, technische Präzision und unabhängige Innovation – die vier Säulen von NEXORA.",pillars:[["Dezenter Luxus","Klare Räume und sorgfältig gestaltete Details."],["Ein filmisches Universum","Eine eisblaue, von Uranus inspirierte Welt mit geneigten Ringen."],["Zukunftstechnologie","Intelligente Glasschichten und ausgewogenes Licht."],["Unabhängige Kreativität","Eine eigenständige visuelle Identität für grenzenlose Ideen."]],band:"Ein Universum. Viele Möglichkeiten.",bandTitle:"Beginne mit einer Idee.\nNEXORA bringt sie weiter.",bandDesc:"Spezialisierte Studios in einem stimmigen kreativen System.",bandLink:"Arbeitsbereich entdecken",footer:"Alle Rechte vorbehalten."}
+} as const;
 
 export default function Home() {
-  return (
-    <main className="nx-landing nx-landing-v2" dir="rtl">
-      <header className="nx-landing-header">
-        <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI">
-          <span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span>
-          <span className="nx-brand-word">NEXORA<span>AI</span></span>
-        </Link>
-        <nav className="nx-landing-nav" aria-label="التنقل الرئيسي">
-          <a href="#vision">الرؤية</a><a href="#experience">التجربة</a><Link href="/pricing">الأسعار</Link>
-        </nav>
-        <div className="nx-landing-actions">
-          <Link href="/login" className="nx-login-link">تسجيل الدخول</Link>
-          <Link href="/workspace" className="nx-header-cta">ابدأ رحلتك <ArrowUpLeft size={15} /></Link>
-        </div>
-      </header>
-
-      <section className="nx-landing-hero nx-hero-v2" id="vision">
-        <div className="nx-hero-grain" />
-        <div className="nx-hero-copy nx-copy-v2">
-          <div className="nx-landing-eyebrow"><span className="nx-live-pulse" /> INTELLIGENCE, REIMAGINED</div>
-          <h1>ما كان خيالاً،<br /><em>أصبح بين يديك.</em></h1>
-          <p>NEXORA ليست مجرد مجموعة أدوات. إنها عالم متكامل للذكاء الاصطناعي، صُمّم ليمنح أفكارك مساحة أكبر كي تتحول إلى واقع.</p>
-          <div className="nx-hero-cta-row">
-            <Link href="/workspace" className="nx-primary-cta">ادخل إلى عالم NEXORA <ArrowUpLeft size={17} /></Link>
-            <Link href="/pricing" className="nx-secondary-cta">اكتشف الخطط</Link>
-          </div>
-          <div className="nx-hero-meta"><span><ShieldCheck size={14} /> تحكم أوضح بمشاريعك</span><span>إبداع • إنتاج • بناء</span></div>
-          <div className="nx-hero-signature"><span>01</span><i /> A NEW CREATIVE UNIVERSE</div>
-        </div>
-
-        <div className="nx-hero-visual nx-visual-v2" aria-label="كوكب أورانوس ثلاثي الأبعاد وحلقاته">
-          <div className="nx-visual-vignette" />
-          <div className="nx-visual-grid" />
-          <div className="nx-visual-orbit orbit-a" /><div className="nx-visual-orbit orbit-b" />
-          <div className="nx-m-wave" aria-hidden="true">M</div>
-          <div className="nx-planet-halo" />
-          <div className="nx-orbit-ring nx-orbit-back" />
-          <div className="nx-planet"><div className="nx-planet-shine" /><div className="nx-planet-bands" /></div>
-          <div className="nx-orbit-ring nx-orbit-front" />
-          <div className="nx-planet-caption"><span /> NEXORA / ORBITAL SYSTEM</div>
-          <div className="nx-float-window nx-window-image"><span className="nx-window-icon"><ImageIcon size={15}/></span><div><b>Visual Studio</b><small>Imagine without limits</small></div></div>
-          <div className="nx-float-window nx-window-video"><span className="nx-window-icon"><Video size={15}/></span><div><b>Motion Studio</b><small>Stories in motion</small></div></div>
-          <div className="nx-float-window nx-window-audio"><span className="nx-window-icon"><AudioLines size={15}/></span><div><b>Audio Studio</b><small>Sound, shaped by AI</small></div></div>
-          <div className="nx-float-window nx-window-code"><span className="nx-window-icon"><Code2 size={15}/></span><div><b>Build Studio</b><small>From thought to product</small></div></div>
-          <div className="nx-visual-index">Nº 001 <span>—</span> THE NEXORA UNIVERSE</div>
-        </div>
-      </section>
-
-      <section className="nx-landing-intro nx-intro-v2" id="experience">
-        <span className="nx-section-overline">FOUR DIMENSIONS. ONE IDENTITY.</span>
-        <h2>أربع رؤى، <span>في تجربة واحدة.</span></h2>
-        <p>فخامة التصميم، رهبة السينما، دقة التقنية، وجرأة الابتكار. أربع ركائز تشكّل هوية NEXORA من أول نظرة إلى آخر تفصيل.</p>
-      </section>
-
-      <section className="nx-capabilities nx-pillars-v2">
-        <div className="nx-capability-grid nx-pillar-grid">
-          {pillars.map((item) => { const Icon = item.icon; return <article className="nx-capability-card nx-pillar-card" key={item.number}><div className="nx-capability-top"><span><Icon size={20}/></span><small>{item.number}</small></div><h3>{item.title}</h3><p>{item.copy}</p><div className="nx-capability-line" /></article>; })}
-        </div>
-      </section>
-
-      <section className="nx-studio-band nx-band-v2">
-        <div className="nx-band-orb"><Layers3 size={25}/></div>
-        <div><span className="nx-section-overline">ONE UNIVERSE. MANY POSSIBILITIES.</span><h2>ابدأ بفكرتك.<br />ودع NEXORA توسّع آفاقها.</h2><p>استوديوهات متخصصة لكل مهمة، ضمن منظومة واحدة متناسقة تمنحك الحرية والتحكم.</p></div>
-        <Link href="/workspace" className="nx-band-link">اكتشف مساحة العمل <ArrowUpLeft size={17}/></Link>
-      </section>
-
-      <footer className="nx-landing-footer"><Link href="/" className="nx-footer-brand"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span><b>NEXORA AI</b></Link><span>© 2026 NEXORA AI. جميع الحقوق محفوظة.</span><div><Link href="/pricing">الأسعار</Link><Link href="/login">الحساب</Link></div></footer>
-    </main>
-  );
+  const [locale,setLocale] = useState<Locale>("en");
+  const t = copy[locale];
+  const rtl = locale === "ar";
+  const Arrow = rtl ? ArrowUpLeft : ArrowUpRight;
+  return <main className="nx-landing nx-landing-v2" dir={rtl ? "rtl" : "ltr"} lang={locale}>
+    <header className="nx-landing-header">
+      <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span><span className="nx-brand-word">NEXORA<span>AI</span></span></Link>
+      <nav className="nx-landing-nav" aria-label="Main navigation"><a href="#vision">{t.nav[0]}</a><a href="#experience">{t.nav[1]}</a><Link href="/pricing">{t.nav[2]}</Link></nav>
+      <div className="nx-landing-actions">
+        <label className="nx-language-select" aria-label="Select language"><span>{locale.toUpperCase()}</span><ChevronDown size={13}/><select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></label>
+        <Link href="/login" className="nx-login-link">{t.login}</Link><Link href="/workspace" className="nx-header-cta">{t.start} <Arrow size={15}/></Link>
+      </div>
+    </header>
+    <section className="nx-landing-hero nx-hero-v2" id="vision">
+      <div className="nx-hero-grain" /><div className="nx-hero-copy nx-copy-v2"><div className="nx-landing-eyebrow"><span className="nx-live-pulse"/> {t.eyebrow}</div><h1>{t.title}<br/><em>{t.title2}</em></h1><p>{t.desc}</p><div className="nx-hero-cta-row"><Link href="/workspace" className="nx-primary-cta">{t.enter} <Arrow size={17}/></Link><Link href="/pricing" className="nx-secondary-cta">{t.plans}</Link></div><div className="nx-hero-meta"><span><ShieldCheck size={14}/> {t.trust}</span><span>{t.meta}</span></div><div className="nx-hero-signature"><span>01</span><i/> {t.caption}</div></div>
+      <div className="nx-hero-visual nx-visual-v2" aria-label="NEXORA orbital planet"><div className="nx-visual-vignette"/><div className="nx-visual-grid"/><div className="nx-visual-orbit orbit-a"/><div className="nx-visual-orbit orbit-b"/><div className="nx-m-wave" aria-hidden="true">M</div><div className="nx-planet-halo"/><div className="nx-orbit-ring nx-orbit-back"/><div className="nx-planet"><div className="nx-planet-shine"/><div className="nx-planet-bands"/></div><div className="nx-orbit-ring nx-orbit-front"/><div className="nx-planet-caption"><span/> NEXORA / ORBITAL SYSTEM</div><div className="nx-float-window nx-window-image"><span className="nx-window-icon"><ImageIcon size={15}/></span><div><b>Visual Studio</b><small>Imagine without limits</small></div></div><div className="nx-float-window nx-window-video"><span className="nx-window-icon"><Video size={15}/></span><div><b>Motion Studio</b><small>Stories in motion</small></div></div><div className="nx-float-window nx-window-audio"><span className="nx-window-icon"><AudioLines size={15}/></span><div><b>Audio Studio</b><small>Sound, shaped by AI</small></div></div><div className="nx-float-window nx-window-code"><span className="nx-window-icon"><Code2 size={15}/></span><div><b>Build Studio</b><small>From thought to product</small></div></div><div className="nx-visual-index">Nº 001 <span>—</span> NEXORA UNIVERSE</div></div>
+    </section>
+    <section className="nx-landing-intro nx-intro-v2" id="experience"><span className="nx-section-overline">{t.intro}</span><h2>{t.h2}</h2><p>{t.p}</p></section>
+    <section className="nx-capabilities nx-pillars-v2"><div className="nx-capability-grid nx-pillar-grid">{t.pillars.map((item,i)=>{const icons=[Sparkles,Orbit,Cpu,Command];const Icon=icons[i];return <article className="nx-capability-card nx-pillar-card" key={i}><div className="nx-capability-top"><span><Icon size={20}/></span><small>{String(i+1).padStart(2,"0")}</small></div><h3>{item[0]}</h3><p>{item[1]}</p><div className="nx-capability-line"/></article>})}</div></section>
+    <section className="nx-studio-band nx-band-v2"><div className="nx-band-orb"><Layers3 size={25}/></div><div><span className="nx-section-overline">{t.band}</span><h2>{t.bandTitle.split("\\n").map((s,i)=><span key={i}>{i>0&&<br/>}{s}</span>)}</h2><p>{t.bandDesc}</p></div><Link href="/workspace" className="nx-band-link">{t.bandLink} <Arrow size={17}/></Link></section>
+    <footer className="nx-landing-footer"><Link href="/" className="nx-footer-brand"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span/></span><b>NEXORA AI</b></Link><span>© 2026 NEXORA AI. {t.footer}</span><div><Link href="/pricing">{t.nav[2]}</Link><Link href="/login">{t.login}</Link></div></footer>
+  </main>;
 }
