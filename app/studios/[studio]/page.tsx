@@ -16,8 +16,10 @@ const studios: Record<string, { title: string; desc: string }> = {
   audio: { title: "استوديو الصوت", desc: "أنشئ التعليق الصوتي والمؤثرات والموسيقى." }
 };
 
-export default async function StudioPage({ params }: { params: Promise<{ studio: string }> }) {
+export default async function StudioPage({ params, searchParams }: { params: Promise<{ studio: string }>; searchParams: Promise<{ prompt?: string }> }) {
   const { studio } = await params;
+  const query = await searchParams;
+  const initialPrompt = studio === "assistant" ? (query.prompt || "").slice(0, 12000) : "";
   const item = studios[studio];
   if (!item) notFound();
   return <main className="nx-studio-page" dir="rtl">
@@ -28,7 +30,7 @@ export default async function StudioPage({ params }: { params: Promise<{ studio:
     </header>
     <div className="nx-studio-page-content">
       <div className="nx-studio-page-eyebrow"><Sparkles size={14}/> NEXORA SPECIALIZED WORKSPACE</div>
-      <StudioWorkspace id={studio} title={item.title} desc={item.desc} />
+      <StudioWorkspace id={studio} title={item.title} desc={item.desc} initialPrompt={initialPrompt} />
     </div>
   </main>;
 }
