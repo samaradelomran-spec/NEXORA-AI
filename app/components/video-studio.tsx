@@ -65,7 +65,7 @@ export default function VideoStudio() {
       const token = await accessToken();
       if (!token) { if (active) { setNotice("انتهت جلسة الدخول. سجّل الدخول مجدداً."); setBusy(false); } return; }
       try {
-        const response = await fetch("/api/ai/engine?jobId=" + encodeURIComponent(jobId), {
+        const response = await fetch("/api/ai/video?jobId=" + encodeURIComponent(jobId), {
           headers: { Authorization: "Bearer " + token }
         });
         const data = await response.json();
@@ -93,7 +93,7 @@ export default function VideoStudio() {
           const supabase = getSupabaseBrowserClient();
           const downloadToken = await accessToken();
           if (supabase && downloadToken) {
-            const download = await fetch("/api/ai/engine/download?jobId=" + encodeURIComponent(jobId), { headers: { Authorization: "Bearer " + downloadToken } });
+            const download = await fetch("/api/ai/video/download?jobId=" + encodeURIComponent(jobId), { headers: { Authorization: "Bearer " + downloadToken } });
             if (download.ok) {
               const blob = await download.blob();
               const { data: { user } } = await supabase.auth.getUser();
