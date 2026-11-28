@@ -42,7 +42,7 @@ export default function Home() {
   };
 
   return (
-    <main className="nx-shell">
+    <main className="nx-shell" dir="rtl" lang="ar">
       <aside className={`nx-sidebar ${mobileOpen ? "nx-sidebar-open" : ""}`}>
         <Link href="/workspace" className="nx-brand">
           <span className="nx-brand-mark nx-monogram nx-brand-globe" aria-hidden="true" />
