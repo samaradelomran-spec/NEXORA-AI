@@ -126,10 +126,11 @@ export async function GET(request: Request) {
       if (!refund.ok) return json({ error: refund.error }, refund.status);
       nextResult.credit_refunded = true;
     }
-    await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+    const savedResult = await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ status: completed ? "completed" : "failed", result: nextResult, updated_at: new Date().toISOString() })
     });
+    if (!savedResult.ok) return json({ error: "انتهى التفريغ لكن تعذر حفظ النتيجة في سجل المهمة." }, 502);
     if (!completed) return json({ status: "FAILED", error: nextResult.provider_error });
     return json({ status: "COMPLETED", provider: "assemblyai", transcript: task.text });
   } catch {
