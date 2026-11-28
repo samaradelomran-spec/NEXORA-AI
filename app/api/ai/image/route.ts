@@ -1,7 +1,7 @@
 import { checkDailyGenerationLimit } from "../../../../lib/server/generation-jobs";
-import { ensureCreditBalance, chargeCredits, CREDIT_COSTS } from "../../../../lib/server/credits";
+import { ensureCreditBalance, chargeCredits, refundCredits, CREDIT_COSTS } from "../../../../lib/server/credits";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export const maxDuration = 120;
 
@@ -29,6 +29,8 @@ async function recordJob(url: string, token: string, anon: string, ownerId: stri
 }
 
 export async function POST(request: Request) {
+  let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
+  let generationSucceeded = false;
   try {
     const auth = await authenticatedUser(request);
     if (!auth) return Response.json({ error: "سجّل الدخول أولاً لإنشاء الصور." }, { status: 401 });
@@ -42,6 +44,11 @@ export async function POST(request: Request) {
     const creditAmount = CREDIT_COSTS.image;
     const creditCheck = await ensureCreditBalance({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount });
     if (!creditCheck.ok) return Response.json({ error: creditCheck.error }, { status: creditCheck.status });
+    const operationId = randomUUID();
+    const creditMetadata = { provider, resolution };
+    const reserved = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء صورة", idempotencyKey: operationId, metadata: creditMetadata });
+    if (!reserved.ok) return Response.json({ error: reserved.error }, { status: reserved.status });
+    reservation = { url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
     if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية المتقدم متاح لخطة Pro." }, { status: 403 });
     if (body.realismBoost) prompt += "\n\nEnhance photorealism: physically accurate lighting and materials, natural skin and fine texture detail where relevant, realistic depth and optics, coherent shadows, subtle imperfections, lifelike color response. Preserve the requested subject and composition; avoid artificial-looking overprocessing.";
     if (resolution === "4K" && (provider === "stability" || provider === "fal")) return Response.json({ error: "هذا المحرك لا يضمن 4K. اختر Gemini أو OpenAI لاستهداف 4K." }, { status: 400 });
@@ -149,12 +156,19 @@ export async function POST(request: Request) {
     }
 
     if (!image) return Response.json({ error: "لم يرجع المحرك ملف صورة صالحاً." }, { status: 502 });
-    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء صورة", metadata: { provider, model, resolution } });
-    if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
     const outputResolution = provider === "stability" ? "model-default" : provider === "openai" && resolution === "1080p" ? "1536x1024" : resolution;
     await recordJob(auth.url, auth.token, auth.anon, auth.user.id, prompt, provider, model, outputResolution);
+    generationSucceeded = true;
     return Response.json({ image, mimeType, resolution: outputResolution, model, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "انتهت مهلة إنشاء الصورة أو حدث خطأ غير متوقع. حاول مرة أخرى." }, { status: 500 });
+  } finally {
+    if (reservation && !generationSucceeded) {
+      await refundCredits({
+        url: reservation.url, ownerId: reservation.ownerId, email: reservation.email,
+        amount: reservation.amount, description: "استرداد نقاط إنشاء صورة لم تكتمل",
+        idempotencyKey: "failed-" + reservation.idempotencyKey, metadata: reservation.metadata
+      });
+    }
   }
 }
