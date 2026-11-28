@@ -42,8 +42,8 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
     video: [
       ["fal", ["FAL_KEY", "FAL_VIDEO_MODEL"]],
       ["runway", ["RUNWAY_API_KEY", "RUNWAY_VIDEO_MODEL"]],
-      ["luma", ["LUMA_API_KEY", "LUMA_VIDEO_MODEL"]],
       ["kling", ["KLING_API_KEY"]],
+      ["luma", ["LUMA_API_KEY", "LUMA_VIDEO_MODEL"]],
       ["google", ["GOOGLE_AI_API_KEY", "GEMINI_VIDEO_MODEL"]],
       ["google", ["GEMINI_API_KEY", "GEMINI_VIDEO_MODEL"]]
     ],
@@ -58,7 +58,25 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
       ["assemblyai", ["ASSEMBLYAI_API_KEY"]]
     ]
   };
-  return candidates[task].find(([, keys]) => keys.every(configured))?.[0] ?? null;
+  let ordered = candidates[task];
+  if (task === "video") {
+    const resolution = String(body?.resolution || "720p");
+    if (resolution === "4K") {
+      ordered = ordered.filter(([id]) =>
+        (id === "runway" && process.env.RUNWAY_VIDEO_MODEL === "seedance2_5") ||
+        id === "google" ||
+        id === "kling" ||
+        (id === "fal" && process.env.FAL_VIDEO_SUPPORTS_4K === "true")
+      );
+      const priority = ["runway", "google", "kling", "fal"];
+      ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    } else if (resolution === "2K") {
+      ordered = ordered.filter(([id]) => id !== "luma");
+      const priority = ["fal", "runway", "kling", "google"];
+      ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    }
+  }
+  return ordered.find(([, keys]) => keys.every(configured))?.[0] ?? null;
 }
 
 export async function POST(request: NextRequest) {
