@@ -23,8 +23,6 @@ export async function GET(request: Request) {
   if (!pending.length) return Response.json({ scanned: 0, settled: 0 });
   const api = new URL("https://api.trongrid.io/v1/accounts/" + encodeURIComponent(wallet) + "/transactions/trc20");
   api.searchParams.set("only_confirmed", "true"); api.searchParams.set("limit", "200"); api.searchParams.set("contract_address", TOKEN);
-  const chainRes = await fetch(api, { headers: { "TRON-PRO-API-KEY": tronKey }, cache: "no-store", signal: AbortSignal.timeout(25000) });
-  if (!chainRes.ok) return Response.json({ error: "تعذر قراءة سجل TRON. تحقق من مفتاح TronGrid." }, { status: 502 });
   let settled = 0;
   let scanned = 0;
   let pages = 0;
