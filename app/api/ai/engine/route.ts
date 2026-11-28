@@ -88,6 +88,8 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
       ordered = ordered.filter(([id]) => id === "fal");
       const priority = ["fal"];
       ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    } else if (resolution === "1080p") {
+      ordered = ordered.filter(([id]) => id !== "runway" || process.env.RUNWAY_VIDEO_MODEL === "seedance2_5");
     }
   }
   return ordered.find(([, keys]) => keys.every(configured))?.[0] ?? null;
