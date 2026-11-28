@@ -9,7 +9,7 @@ export default function ImageStudio() {
   const [prompt, setPrompt] = useState("");
   const [isPro, setIsPro] = useState(false);
   const [realismBoost, setRealismBoost] = useState(false);
-  const [resolution, setResolution] = useState("2K");
+  const [resolution, setResolution] = useState("1080p");
   const [provider, setProvider] = useState<"openai" | "google" | "stability" | "fal" | "auto">("auto");
   const [image, setImage] = useState("");
   const [busy, setBusy] = useState(false);
