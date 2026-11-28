@@ -57,7 +57,7 @@ export default function Home() {
         <div className="nx-side-caption">AI STUDIOS</div>
         {studios.map((studio) => {
           const Icon = studio.icon;
-          return <button key={studio.id} className={`nx-nav-item ${active === studio.id ? "is-active" : ""}`} onClick={() => { setActive(studio.id); setMobileOpen(false); }}><Icon size={17} />{studio.title.replace("استوديو ", "")}</button>;
+          return <button key={studio.id} className={`nx-nav-item ${active === studio.id ? "is-active" : ""}`} onClick={() => { window.location.assign(`/studios/${studio.id}`); setMobileOpen(false); }}><Icon size={17} />{studio.title.replace("استوديو ", "")}</button>;
         })}
         <div className="nx-side-caption">YOUR SPACE</div>
         <Link className="nx-nav-item" href="/projects"><FolderOpen size={17} /> مشاريعي</Link>
@@ -117,7 +117,7 @@ export default function Home() {
 
           <section className="nx-prompt-panel" id="workspace">
             <div className="nx-prompt-heading"><div><span className="nx-overline">ابدأ من هنا</span><h2>ما الذي تريد إنجازه اليوم؟</h2><p>اكتب فكرتك وسنساعدك في اختيار مساحة العمل المناسبة.</p></div><span className="nx-prompt-mark"><WandSparkles size={21} /></span></div>
-            <div className="nx-prompt-entry"><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="صف فكرتك بالتفصيل... مثلاً: أريد إنشاء إعلان سينمائي لمنتج جديد" rows={2} /><button onClick={() => { if (!prompt.trim()) { setNotice("اكتب فكرتك أولاً، ثم ابدأ."); return; } setActive("assistant"); setNotice("تم تجهيز فكرتك في المساعد الذكي. يمكنك متابعة إعدادها أدناه."); window.setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" }), 100); }}>ابدأ الإنشاء <WandSparkles size={16} /></button></div>
+            <div className="nx-prompt-entry"><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="صف فكرتك بالتفصيل... مثلاً: أريد إنشاء إعلان سينمائي لمنتج جديد" rows={2} /><button onClick={() => { if (!prompt.trim()) { setNotice("اكتب فكرتك أولاً، ثم ابدأ."); return; } window.location.assign("/studios/assistant"); }}>ابدأ الإنشاء <WandSparkles size={16} /></button></div>
             <div className="nx-suggestions">{suggestions.map((item) => <button key={item} onClick={() => setPrompt(item)}>{item}</button>)}</div>
           </section>
 
