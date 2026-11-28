@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     const txid = tx.transaction_id || tx.txID || "";
     if (tx.type !== "Transfer" || !txid || tx.to !== wallet || (tx.token_info?.address && tx.token_info.address !== TOKEN)) continue;
     if (tx.token_info?.decimals !== undefined && tx.token_info.decimals !== 6) continue;
-    let value: bigint; try { value = micros(tx.value || "0"); } catch { continue; }
+    let value: bigint; try { value = BigInt(tx.value || "0"); } catch { continue; }
     const blockTime = Number(tx.block_timestamp || 0);
     const invoice = pending.find((item) => micros(item.usdt_amount) === value && blockTime >= Date.parse(item.created_at) && blockTime <= Date.parse(item.expires_at));
     if (!invoice) continue;
