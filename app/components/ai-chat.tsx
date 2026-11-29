@@ -16,6 +16,7 @@ export default function AIChat({ initialPrompt = "", studio = "assistant" }: { i
   const [prompt, setPrompt] = useState(initialPrompt);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [pendingRequest, setPendingRequest] = useState<{ prompt: string; id: string } | null>(null);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,18 +26,29 @@ export default function AIChat({ initialPrompt = "", studio = "assistant" }: { i
     if (!supabase) { setNotice("إعداد Supabase غير موجود بعد."); return; }
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) { setNotice("سجّل الدخول أولاً لاستخدام المساعد."); return; }
-    const next: Message[] = [...messages, { role: "user", content: value }];
-    setMessages(next); setPrompt(""); setBusy(true); setNotice("");
+    const retrying = pendingRequest?.prompt === value;
+    const requestId = retrying ? pendingRequest.id : crypto.randomUUID();
+    const lastIsSameUserMessage = messages[messages.length - 1]?.role === "user" && messages[messages.length - 1]?.content === value;
+    const next: Message[] = retrying || lastIsSameUserMessage ? messages : [...messages, { role: "user", content: value }];
+    if (!retrying && !lastIsSameUserMessage) setMessages(next);
+    setPendingRequest({ prompt: value, id: requestId });
+    setPrompt(""); setBusy(true); setNotice("");
     try {
       const response = await fetch("/api/ai/engine", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ task: "chat", provider, messages: next, studio })
+        body: JSON.stringify({ task: "chat", provider, messages: next, studio, idempotencyKey: requestId })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "تعذر إكمال الطلب.");
+      if (!response.ok) {
+        if (data.retryWithNewKey === true || response.status >= 500) setPendingRequest(null);
+        setPrompt(value);
+        throw new Error(data.error || "تعذر إكمال الطلب.");
+      }
+      setPendingRequest(null);
       setMessages((current) => [...current, { role: "assistant", content: data.answer }]);
     } catch (error) {
+      setPrompt(value);
       setNotice(error instanceof Error ? error.message : "حدث خطأ. حاول مرة أخرى.");
     } finally { setBusy(false); }
   }
