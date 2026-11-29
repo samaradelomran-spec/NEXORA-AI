@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { checkDailyGenerationLimit, reserveGenerationJob } from "../../../../lib/server/generation-jobs";
-import { ensureCreditBalance, chargeCredits, refundCredits, studioCreditCost } from "../../../../lib/server/credits";
+import { chargeCredits, refundCredits, studioCreditCost } from "../../../../lib/server/credits";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type Provider = "openai" | "anthropic" | "google" | "mistral" | "deepseek" | "groq" | "xai" | "cohere" | "together" | "fireworks";
@@ -83,15 +83,13 @@ export async function POST(request: Request) {
     if (safeMessages[safeMessages.length - 1]?.role !== "user") {
       return json({ error: "آخر رسالة يجب أن تكون من المستخدم." }, 400);
     }
-    const usage = await checkDailyGenerationLimit({ url: user.url, anon: user.anon, token: user.token, ownerId: user.id, serviceType: studio });
+    const operationId = body.idempotencyKey || randomUUID();
+    const usage = await checkDailyGenerationLimit({ url: user.url, anon: user.anon, token: user.token, ownerId: user.id, serviceType: studio, requestId: operationId });
     if (!usage.allowed) return json({ error: usage.reason === "limit" ? "وصلت إلى حدك اليومي (" + usage.limit + " عملية). جرّب غداً أو انتقل إلى Pro." : "تعذر التحقق من حد الاستخدام. حاول بعد قليل." }, usage.reason === "limit" ? 429 : 503);
     const creditAmount = studioCreditCost(studio);
-    const creditCheck = await ensureCreditBalance({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount });
-    if (!creditCheck.ok) return json({ error: creditCheck.error }, creditCheck.status);
-    const operationId = body.idempotencyKey || randomUUID();
     const lastPrompt = safeMessages[safeMessages.length - 1].content;
     const promptFingerprint = createHash("sha256").update(studio + ":" + lastPrompt).digest("hex");
-    const creditIdempotencyKey = operationId + ":" + promptFingerprint;
+    const creditIdempotencyKey = user.id + ":" + operationId + ":" + promptFingerprint;
     const creditMetadata = { provider, studio, request_id: operationId };
     const reserved = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, idempotencyKey: creditIdempotencyKey, metadata: creditMetadata });
     if (!reserved.ok) return json({ error: reserved.error }, reserved.status);
