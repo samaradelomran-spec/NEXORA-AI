@@ -36,7 +36,8 @@ export default function Home() {
   const [active, setActive] = useState("all");
   const { locale, setLocale, isRtl: rtl } = useNexoraLocale();
   const t = copy[locale];
-  const studios = useMemo(() => baseStudios.map((studio, index) => ({ ...studio, title: t.studiosData[index][0], desc: t.studiosData[index][1], tag: t.studiosData[index][2] })), [locale]);
+  const studioData = t.studiosData;
+  const studios = useMemo(() => baseStudios.map((studio, index) => ({ ...studio, title: studioData[index][0], desc: studioData[index][1], tag: studioData[index][2] })), [studioData]);
   const suggestions = t.suggestions;
   const [query, setQuery] = useState("");
   const [prompt, setPrompt] = useState("");
