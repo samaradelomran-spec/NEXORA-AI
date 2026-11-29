@@ -1159,3 +1159,8 @@ body{background:var(--nx-bg);color:var(--nx-text)}
 .nx-auth-language select:focus{border-color:#9b8cff;box-shadow:0 0 0 3px rgba(155,140,255,.12)}
 .nx-auth-shell[dir="ltr"] .auth-back{direction:ltr}
 .nx-auth-shell[dir="rtl"] .auth-back{direction:rtl}
+
+.nx-topbar-actions .nx-language-select{display:flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid rgba(166,174,216,.16);border-radius:9px;background:rgba(255,255,255,.035);color:#aeb6cf;font-size:10px}
+.nx-topbar-actions .nx-language-select select{max-width:86px;border:0;outline:0;background:transparent;color:#e8ebf8;font:inherit;cursor:pointer}
+.nx-topbar-actions .nx-language-select option{background:#111827;color:#f4f5ff}
+@media(max-width:560px){.nx-topbar-actions .nx-language-select{padding:6px}.nx-topbar-actions .nx-language-select select{max-width:66px}}
