@@ -7,7 +7,7 @@ import Link from "next/link";
 import {
   ArrowLeft, AudioLines, Bell, Blocks, Bot, Check, ChevronLeft, Clapperboard,
   Code2, Film, Gamepad2, Image as ImageIcon, LayoutDashboard, Menu,
-  Search, Settings2, ShieldCheck, Sparkles, WandSparkles, Video, X, FolderOpen,
+  Search, Settings2, ShieldCheck, WandSparkles, Video, X, FolderOpen,
   Layers3, Zap, Command, CircleHelp
 } from "lucide-react";
 
