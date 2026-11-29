@@ -216,7 +216,10 @@ export async function POST(request: Request) {
     await recordJob(user, studio, safeMessages[safeMessages.length - 1].content, { provider });
     generationSucceeded = true;
     return json({ answer, provider, studio });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      return json({ error: "انتهت مهلة استجابة محرك الذكاء الاصطناعي. لم تكتمل العملية، وتمت محاولة إعادة النقاط تلقائياً." }, 504);
+    }
     return json({ error: "حدث خطأ غير متوقع أثناء الاتصال بالمحرك. حاول مرة أخرى." }, 500);
   } finally {
     if (reservation && !generationSucceeded) {
