@@ -209,7 +209,7 @@ export async function POST(request: Request) {
         result: { provider, model, request_id: requestId, resolution }
       })
     });
-    if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة لكن تعذر حفظ سجلها. لم تُخصم النقاط تلقائياً؛ يرجى التواصل مع الدعم مع معرّف الطلب: " + requestId }, { status: 500 });
+    if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة وتعذر حفظ سجلها رغم خصم النقاط. يرجى التواصل مع الدعم مع معرّف الطلب: " + requestId }, { status: 500 });
     await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider, model, request_id: requestId, resolution, credit_amount: creditAmount, credit_charge_id: jobId } }) });
     return Response.json({ jobId, requestId, provider, status: "IN_QUEUE", resolution });
   } catch {
