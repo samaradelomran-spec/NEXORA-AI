@@ -84,6 +84,14 @@ export async function POST(request: Request) {
     const jobId = randomUUID();
     const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", idempotencyKey: jobId, metadata: { provider, requestId: "pending", jobId } });
     if (!charge.ok) return json({ error: charge.error }, charge.status);
+    const initial = await jobsRest(auth.url, auth.token, auth.anon, "", {
+      method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: "audio", prompt: "تفريغ صوت: " + file.name.slice(0, 180), status: "submitting", result: { provider, request_id: "pending", credit_amount: creditAmount, credit_charge_id: jobId } })
+    });
+    if (!initial.ok) {
+      const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط تعذر تسجيل مهمة التفريغ", idempotencyKey: jobId, metadata: { provider, jobId } });
+      return json({ error: refund.ok ? "تعذر تسجيل مهمة التفريغ قبل إرسالها، وأُعيدت نقاطك." : "تعذر تسجيل المهمة وإعادة النقاط تلقائياً. تواصل مع الدعم." }, 503);
+    }
     const submitted = await fetch("https://api.assemblyai.com/v2/transcript", {
       method: "POST",
       headers: { authorization: key, "content-type": "application/json" },
@@ -95,13 +103,14 @@ export async function POST(request: Request) {
     if (!submitted.ok || !task.id) {
       const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط إرسال تفريغ AssemblyAI فشل", idempotencyKey: jobId, metadata: { provider, jobId } });
       if (!refund.ok) return json({ error: refund.error }, refund.status);
+      await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider, provider_error: "رفض AssemblyAI المهمة.", credit_amount: creditAmount, credit_charge_id: jobId, credit_refunded: true } }) });
       return json({ error: "تعذر إرسال الملف إلى AssemblyAI. أُعيدت نقاطك." }, 502);
     }
-    const saved = await jobsRest(auth.url, auth.token, auth.anon, "", {
-      method: "POST", headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: "audio", prompt: "تفريغ صوت: " + file.name.slice(0, 180), status: "queued", result: { provider, request_id: task.id } })
+    const saved = await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ status: "queued", result: { provider, request_id: task.id, credit_amount: creditAmount, credit_charge_id: jobId } })
     });
-    if (!saved.ok) return json({ error: "قَبِل AssemblyAI مهمة التفريغ وتعذر حفظ سجلها رغم خصم النقاط. معرّف مهمة المزود: " + task.id + ". يرجى التواصل مع الدعم." }, 500);
+    if (!saved.ok) return json({ error: "قَبِل AssemblyAI المهمة وتعذر تحديث سجلها. لم تُعد النقاط لأن التفريغ قد يعمل بالفعل. معرّف المهمة: " + task.id }, 500);
     return json({ status: "IN_PROGRESS", provider, jobId });
   } catch {
     return json({ error: "حدث خطأ أثناء تفريغ الملف الصوتي." }, 500);
@@ -120,6 +129,7 @@ export async function GET(request: Request) {
     if (!job || job.result?.provider !== "assemblyai") return json({ error: "مهمة التفريغ غير موجودة في حسابك." }, 404);
     if (job.status === "completed") return json({ status: "COMPLETED", provider: "assemblyai", transcript: job.result?.transcript || "" });
     if (job.status === "failed") return json({ status: "FAILED", error: job.result?.provider_error || "تعذر تفريغ الملف." });
+    if (job.status === "submitting") return json({ status: "SUBMITTING", message: "يتم التحقق من إرسال المهمة. لا تعاود الطلب حتى لا تُخصم نقاط مرتين." });
     const key = process.env.ASSEMBLYAI_API_KEY;
     if (!key) return json({ error: "إعداد AssemblyAI غير مكتمل." }, 503);
     const response = await fetch("https://api.assemblyai.com/v2/transcript/" + encodeURIComponent(job.result.request_id), {
