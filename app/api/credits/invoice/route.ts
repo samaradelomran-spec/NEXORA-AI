@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   if (!token || !url || !anon || !key) return Response.json({ error: "سجّل الدخول أولاً." }, { status: 401 });
 
   const id = new URL(request.url).searchParams.get("id") || "";
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return Response.json({ error: "رقم الفاتورة غير صالح." }, { status: 400 });
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return Response.json({ error: "رقم الفاتورة غير صالح." }, { status: 400 });
 
   try {
     const auth = await fetch(url + "/auth/v1/user", {
