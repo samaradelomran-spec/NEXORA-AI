@@ -24,6 +24,11 @@ export function useNexoraLocale() {
     return () => window.removeEventListener(EVENT_NAME, sync);
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+  }, [locale]);
+
   const setLocale = useCallback((next: NexoraLocale) => {
     setLocaleState(next);
     try { window.localStorage.setItem(STORAGE_KEY, next); } catch { /* Keep the current page usable. */ }
