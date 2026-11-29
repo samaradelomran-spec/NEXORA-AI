@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, CircleAlert, CreditCard, Database, KeyRound, RefreshCw, Server, ShieldCheck, Wallet, Cloud } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CircleAlert, Database, KeyRound, RefreshCw, Server, ShieldCheck, Wallet, Cloud } from "lucide-react";
 
 type Check = { id: string; label: string; configured: boolean; required: string[]; note: string };
 type Status = {
