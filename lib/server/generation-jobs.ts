@@ -84,12 +84,15 @@ type ReservationArgs = {
 };
 
 type ReservationResult =
-  | { ok: true; jobId: string; used: number; limit: number }
+  | { ok: true; jobId: string; used: number; limit: number; duplicate: boolean; status: string; result: Record<string, unknown> }
   | { ok: false; reason: "limit" | "database"; used: number; limit: number };
 
 type ReservationRpcResult = {
   allowed?: boolean;
+  duplicate?: boolean;
   job_id?: string | null;
+  status?: string | null;
+  result?: Record<string, unknown> | null;
   used?: number;
   daily_limit?: number;
 };
@@ -99,20 +102,22 @@ function serviceRoleHeaders() {
   return key ? { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" } : null;
 }
 
-async function findReservedJob(args: ReservationArgs, headers: Record<string, string>): Promise<string | null> {
+async function findReservedJob(args: ReservationArgs, headers: Record<string, string>): Promise<{ id: string; status: string; result: Record<string, unknown> } | null> {
   try {
     const query = new URLSearchParams({
       owner_id: "eq." + args.ownerId,
       request_id: "eq." + args.requestId,
-      select: "id",
+      select: "id,status,result,prompt",
       limit: "1"
     });
     const response = await fetch(args.url + "/rest/v1/generation_jobs?" + query.toString(), {
       headers, cache: "no-store", signal: AbortSignal.timeout(5000)
     });
     if (!response.ok) return null;
-    const rows = await response.json() as Array<{ id?: string }>;
-    return typeof rows?.[0]?.id === "string" ? rows[0].id : null;
+    const rows = await response.json() as Array<{ id?: string; status?: string; result?: Record<string, unknown>; prompt?: string }>;
+    const row = rows?.[0];
+    if (typeof row?.id !== "string" || row.prompt !== args.prompt || typeof row.status !== "string") return null;
+    return { id: row.id, status: row.status, result: row.result || {} };
   } catch {
     return null;
   }
@@ -142,14 +147,22 @@ export async function reserveGenerationJob(args: ReservationArgs): Promise<Reser
     const used = Number(result.used ?? 0);
     const limit = Number(result.daily_limit ?? args.dailyLimit);
     if (result.allowed === true && typeof result.job_id === "string") {
-      return { ok: true, jobId: result.job_id, used, limit };
+      return {
+        ok: true,
+        jobId: result.job_id,
+        used,
+        limit,
+        duplicate: result.duplicate === true,
+        status: typeof result.status === "string" ? result.status : "processing",
+        result: result.result && typeof result.result === "object" ? result.result : {}
+      };
     }
     if (result.allowed === false) return { ok: false, reason: "limit", used, limit };
     return { ok: false, reason: "database", used, limit };
   } catch {
     // The database may have committed before the HTTP timeout; recover by request UUID.
-    const jobId = await findReservedJob(args, headers);
-    if (jobId) return { ok: true, jobId, used: 0, limit: args.dailyLimit };
+    const existing = await findReservedJob(args, headers);
+    if (existing) return { ok: true, jobId: existing.id, used: 0, limit: args.dailyLimit, duplicate: true, status: existing.status, result: existing.result };
     return { ok: false, reason: "database", used: 0, limit: args.dailyLimit };
   }
 }
