@@ -11,6 +11,9 @@ Run these migrations in filename order against the intended Supabase project. Do
 5. `20261128_credit_idempotency_hardening.sql`
 6. `20261128_tron_usdt_payments.sql`
 7. `20261129_credit_and_payment_hardening.sql`
+8. `20261129_nexora_security_fk_indexes.sql`
+9. `20261129_payment_invoice_unique_amount.sql`
+10. `20261129_generation_quota_reservation.sql`
 
 Paste each complete file into Supabase Dashboard → SQL Editor → New query and run it once, in order. The functions use `SECURITY DEFINER`, a fixed `search_path`, and grant execution only to `service_role`; never expose the service-role key in browser code.
 
@@ -25,10 +28,16 @@ select
   to_regprocedure('public.nexora_settle_tron_invoice(uuid,text,text,bigint,numeric)') is not null as tron_settlement_rpc_exists,
   to_regclass('public.credit_accounts') is not null as credit_accounts_exists,
   to_regclass('public.credit_transactions') is not null as credit_transactions_exists,
-  to_regclass('public.payment_invoices') is not null as payment_invoices_exists;
+  to_regclass('public.payment_invoices') is not null as payment_invoices_exists,
+  to_regprocedure('public.nexora_reserve_generation_job(uuid,text,text,integer,uuid)') is not null as generation_quota_rpc_exists,
+  exists (select 1 from information_schema.columns where table_schema='public' and table_name='generation_jobs' and column_name='request_id') as generation_request_id_exists;
 ```
 
-All six values should be `true`. Also confirm that RLS is enabled on `credit_accounts`, `credit_transactions`, and `payment_invoices`.
+All eight values should be `true`. Also confirm that RLS is enabled on `credit_accounts`, `credit_transactions`, and `payment_invoices`. The quota reservation RPC must be executable by `service_role` and not by `authenticated`.
+
+## Generation quota regression test
+
+Run `supabase/tests/generation_quota_reservation.sql` against a development database after applying the final migration. It creates a temporary auth user and generation jobs inside a transaction, verifies idempotency and quota behavior, then rolls everything back.
 
 ## Important
 
