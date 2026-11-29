@@ -66,8 +66,7 @@ export async function POST(request: Request) {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: kind === "sfx" ? "sound_effect" : "music", prompt, status: "queued", result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
     });
-    if (!saved.ok) return Response.json({ error: "تم إرسال الموسيقى لكن تعذر تسجيل المهمة في حسابك." }, { status: 500 });
-    await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } }) });
+    if (!saved.ok) return Response.json({ error: "قَبِل Runway مهمة الموسيقى وتعذر حفظ سجلها رغم خصم النقاط. معرّف مهمة المزود: " + data.id + ". يرجى التواصل مع الدعم." }, { status: 500 });
     return Response.json({ jobId, status: "PENDING" });
   } catch {
     return Response.json({ error: "حدث خطأ أثناء إرسال مهمة الموسيقى." }, { status: 500 });
