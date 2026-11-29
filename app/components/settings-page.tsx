@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNexoraLocale } from "../../lib/use-nexora-locale";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, CircleAlert, Database, KeyRound, RefreshCw, Server, ShieldCheck, Wallet, Cloud } from "lucide-react";
@@ -33,7 +33,7 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const response = await fetch("/api/system/status", { cache: "no-store" });
@@ -41,9 +41,9 @@ export default function SettingsPage() {
       setStatus(await response.json() as Status);
     } catch (err) { setError(err instanceof Error ? err.message : t.genericError); }
     finally { setLoading(false); }
-  }
+  }, [t.error, t.genericError]);
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const StatusIcon = ({ ok }: { ok: boolean }) => ok ? <CheckCircle2 size={16} /> : <CircleAlert size={16} />;
   const Row = ({ title, description, ok, pending = t.pending }: { title: string; description: string; ok: boolean; pending?: string }) => (
