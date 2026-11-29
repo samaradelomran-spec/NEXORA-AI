@@ -39,7 +39,17 @@ All eight values should be `true`. Also confirm that RLS is enabled on `credit_a
 
 ## Generation quota regression test
 
-Run `supabase/tests/generation_quota_reservation.sql` against a development database after applying the final migration. It creates a temporary auth user and generation jobs inside a transaction, verifies quota limits, duplicate request replay, prompt-mismatch rejection, and cached completed results, then rolls everything back.
+Run these transactional regressions against a development database after applying the final migration:
+
+- `supabase/tests/generation_quota_reservation.sql` verifies quota limits, duplicate request replay, prompt-mismatch rejection, and cached completed results.
+- `supabase/tests/credit_idempotency.sql` verifies repeated spend and refund requests create only one ledger entry each.
+- `supabase/tests/tron_settlement.sql` verifies invoice settlement, duplicate callback protection, and rejection of a transaction reused on another invoice.
+
+Each test creates temporary auth/database rows inside a transaction and rolls everything back.
+
+## AI request retry behavior
+
+The chat client sends a UUID idempotency key for each user submission and reuses it when retrying after a network interruption. The server binds the credit ledger key to the user, request UUID, studio, and prompt fingerprint. The quota reservation RPC returns the prior job status and cached answer for duplicate requests, so an in-progress request is not sent to an AI provider twice and a completed answer can be replayed without a second charge.
 
 ## Important
 
