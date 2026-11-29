@@ -66,6 +66,23 @@ export async function POST(request: Request) {
       });
       if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
       creditsCharged = true;
+      const saved = await restJob(auth.url, auth.token, auth.anon, "", {
+        method: "POST", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          id: jobId, owner_id: auth.user.id, service_type: "video", prompt,
+          status: "submitting",
+          result: { provider, model, resolution, credit_amount: creditAmount, credit_charge_id: jobId }
+        })
+      });
+      if (!saved.ok) {
+        const refund = await refundCredits({
+          url: auth.url, ownerId: auth.user.id, email: auth.user.email,
+          amount: creditAmount, description: "إعادة نقاط تعذر تسجيل طلب الفيديو",
+          idempotencyKey: jobId, metadata: { provider, model, resolution, jobId }
+        });
+        creditsCharged = false;
+        return Response.json({ error: refund.ok ? "تعذر تسجيل مهمة الفيديو قبل إرسالها، وأُعيدت نقاطك." : "تعذر تسجيل المهمة وإعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+      }
       return null;
     };
     const refundRejectedVideo = async () => {
@@ -75,7 +92,13 @@ export async function POST(request: Request) {
         amount: creditAmount, description: "إعادة نقاط طلب فيديو رفضه المزود",
         idempotencyKey: jobId, metadata: { provider, model, resolution, jobId }
       });
-      return refund.ok;
+      if (!refund.ok) return false;
+      await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "failed", result: { provider, model, resolution, provider_error: "رفض مزود الفيديو الطلب.", credit_amount: creditAmount, credit_charge_id: jobId, credit_refunded: true } })
+      });
+      creditsCharged = false;
+      return true;
     };
 
     if (provider === "kling") {
@@ -202,14 +225,14 @@ export async function POST(request: Request) {
       requestId = data.request_id;
     }
 
-    const saved = await restJob(auth.url, auth.token, auth.anon, "", {
-      method: "POST", headers: { Prefer: "return=minimal" },
+    const saved = await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
-        id: jobId, owner_id: auth.user.id, service_type: "video", prompt, status: "queued",
+        status: "queued",
         result: { provider, model, request_id: requestId, resolution, credit_amount: creditAmount, credit_charge_id: jobId }
       })
     });
-    if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة وتعذر حفظ سجلها رغم خصم النقاط. يرجى التواصل مع الدعم مع معرّف الطلب: " + requestId }, { status: 500 });
+    if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة وتعذر تحديث سجلها. لم تُعد النقاط لأن المهمة قد تعمل بالفعل. معرّف الطلب: " + requestId }, { status: 500 });
     return Response.json({ jobId, requestId, provider, status: "IN_QUEUE", resolution });
   } catch {
     return Response.json({ error: "حدث خطأ أثناء إرسال مهمة الفيديو." }, { status: 500 });
@@ -231,6 +254,7 @@ export async function GET(request: Request) {
     if (!job) return Response.json({ error: "المهمة غير موجودة في حسابك." }, { status: 404 });
     if (job.status === "completed") return Response.json({ status: "COMPLETED", videoUrl: job.result?.video_url || null, videoUri: job.result?.video_uri || null, provider: job.result?.provider });
     if (job.status === "failed") return Response.json({ status: "FAILED", error: job.result?.provider_error || "فشل إنشاء الفيديو." });
+    if (job.status === "submitting") return Response.json({ status: "SUBMITTING", message: "يتم التحقق من إرسال المهمة. لا تعاود إرسال الطلب حتى لا تُخصم نقاط مرتين." });
     const requestId = job.result?.request_id;
     const provider = job.result?.provider;
     const model = job.result?.model;
