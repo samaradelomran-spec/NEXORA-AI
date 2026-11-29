@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: process.env.OPENAI_MODEL, instructions: systemInstruction, input, max_output_tokens: 1800 }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على OpenAI إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
           messages: safeMessages.map((item) => ({ role: item.role, content: item.content })),
           max_tokens: 1800
         }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على Claude إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
           messages: [{ role: "system", content: systemInstruction }, ...safeMessages],
           max_tokens: 1800
         }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على Mistral إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -205,7 +205,7 @@ export async function POST(request: Request) {
             content: [{ type: "text", text: index === 0 && item.role === "user" ? systemInstruction + "\n\n" + item.content : item.content }]
           }))
         }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على Gemini إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
