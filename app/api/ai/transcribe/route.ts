@@ -101,8 +101,7 @@ export async function POST(request: Request) {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: "audio", prompt: "تفريغ صوت: " + file.name.slice(0, 180), status: "queued", result: { provider, request_id: task.id } })
     });
-    if (!saved.ok) return json({ error: "أُرسلت مهمة التفريغ لكن تعذر حفظها في حسابك." }, 500);
-    await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider, request_id: task.id, credit_amount: creditAmount, credit_charge_id: jobId } }) });
+    if (!saved.ok) return json({ error: "قَبِل AssemblyAI مهمة التفريغ وتعذر حفظ سجلها رغم خصم النقاط. معرّف مهمة المزود: " + task.id + ". يرجى التواصل مع الدعم." }, 500);
     return json({ status: "IN_PROGRESS", provider, jobId });
   } catch {
     return json({ error: "حدث خطأ أثناء تفريغ الملف الصوتي." }, 500);
