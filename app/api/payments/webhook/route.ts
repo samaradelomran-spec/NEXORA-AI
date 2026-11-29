@@ -56,7 +56,8 @@ export async function POST(request: Request) {
         Prefer: "resolution=merge-duplicates,return=minimal"
       },
       body: JSON.stringify(row),
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000)
     });
     if (!saved.ok) return Response.json({ error: "Could not update subscription record." }, { status: 500 });
     return Response.json({ received: true });
