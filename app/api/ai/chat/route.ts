@@ -21,16 +21,17 @@ async function getAuthenticatedUser(request: Request) {
   return { ...user, token, url, anon };
 }
 
-async function updateGenerationJob(user: { id: string; token: string; url: string; anon: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}) {
+async function updateGenerationJob(user: { id: string; token: string; url: string; anon: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}): Promise<boolean> {
   try {
-    await fetch(user.url + "/rest/v1/generation_jobs?id=eq." + encodeURIComponent(jobId) + "&owner_id=eq." + encodeURIComponent(user.id), {
+    const response = await fetch(user.url + "/rest/v1/generation_jobs?id=eq." + encodeURIComponent(jobId) + "&owner_id=eq." + encodeURIComponent(user.id), {
       method: "PATCH",
       headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ status, result }),
       cache: "no-store", signal: AbortSignal.timeout(12000)
     });
+    return response.ok;
   } catch {
-    // Keep the generation response independent from optional history updates.
+    return false;
   }
 }
 
@@ -255,7 +256,10 @@ export async function POST(request: Request) {
     }
 
     if (!answer.trim()) return json({ error: "عاد المحرك برد فارغ. جرّب مرة أخرى." }, 502);
-    await updateGenerationJob(user, generationJobId, "completed", { provider, answer });
+    const resultSaved = await updateGenerationJob(user, generationJobId, "completed", { provider, answer });
+    if (!resultSaved) {
+      return json({ error: "اكتمل التوليد لكن تعذر حفظ النتيجة بأمان. ستتم إعادة النقاط تلقائياً؛ حاول مرة أخرى." }, 503);
+    }
     generationSucceeded = true;
     return json({ answer, provider, studio });
   } catch (error) {
