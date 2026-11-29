@@ -12,6 +12,7 @@ declare
   v_repeat jsonb;
   v_second jsonb;
   v_third jsonb;
+  v_admin jsonb;
   v_first_id uuid;
 begin
   insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -47,6 +48,11 @@ begin
   if (public.nexora_reserve_generation_job(v_owner, 'zero-limit', 'zero', 0, gen_random_uuid())->>'allowed')::boolean
      is distinct from false then
     raise exception 'A zero daily limit must reject all new jobs';
+  end if;
+
+  v_admin := public.nexora_reserve_generation_job(v_owner, 'admin-limit', 'admin', 2147483647, gen_random_uuid());
+  if (v_admin->>'allowed')::boolean is distinct from true then
+    raise exception 'The maximum PostgreSQL integer quota must be accepted: %', v_admin;
   end if;
 end;
 $$;
