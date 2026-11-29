@@ -35,6 +35,7 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [saved, setSaved] = useState(false);
+  const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
 
   async function generate() {
     if (!prompt.trim() || busy) return;
@@ -42,15 +43,21 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
     if (!supabase) { setNotice("إعداد Supabase غير موجود بعد."); return; }
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) { setNotice("سجّل الدخول أولاً لاستخدام الاستوديو."); return; }
+    const requestId = pendingRequestId || crypto.randomUUID();
+    setPendingRequestId(requestId);
     setBusy(true); setNotice(""); setResult(""); setSaved(false);
     try {
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ provider, studio, messages: [{ role: "user", content: `${prompt}\n\nإعدادات المشروع:\n${studioSettings[studio].firstLabel}: ${settingOne}\n${studioSettings[studio].secondLabel}: ${settingTwo}\nقدّم نتيجة منظمة وعملية ومناسبة لهذه الإعدادات.` }] })
+        body: JSON.stringify({ provider, studio, idempotencyKey: requestId, messages: [{ role: "user", content: `${prompt}\n\nإعدادات المشروع:\n${studioSettings[studio].firstLabel}: ${settingOne}\n${studioSettings[studio].secondLabel}: ${settingTwo}\nقدّم نتيجة منظمة وعملية ومناسبة لهذه الإعدادات.` }] })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "تعذر إنشاء المحتوى.");
+      if (!response.ok) {
+        if (data.retryWithNewKey === true || response.status >= 500) setPendingRequestId(null);
+        throw new Error(data.error || "تعذر إنشاء المحتوى.");
+      }
+      setPendingRequestId(null);
       setResult(data.answer);
       setNotice("تم إنشاء المحتوى. راجعه ثم احفظه كمشروع.");
     } catch (error) {
@@ -79,10 +86,10 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
   return <section className={`creative-studio-panel creative-studio-${studio}`}>
     <div className="image-studio-head"><div><span className="section-kicker">إنشاء بمساعدة الذكاء الاصطناعي</span><h3>{item.title}</h3><p>اكتب الفكرة، اختر المحرك، ثم أنشئ مسودة مفصلة قابلة للحفظ.</p></div><span><Icon size={22} /></span></div>
     <div className="creative-studio-options">
-      <label>{studioSettings[studio].firstLabel}<select value={settingOne} onChange={(e) => setSettingOne(e.target.value)} disabled={busy}>{studioSettings[studio].firstOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
-      <label>{studioSettings[studio].secondLabel}<select value={settingTwo} onChange={(e) => setSettingTwo(e.target.value)} disabled={busy}>{studioSettings[studio].secondOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
+      <label>{studioSettings[studio].firstLabel}<select value={settingOne} onChange={(e) => { setSettingOne(e.target.value); setPendingRequestId(null); }} disabled={busy}>{studioSettings[studio].firstOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
+      <label>{studioSettings[studio].secondLabel}<select value={settingTwo} onChange={(e) => { setSettingTwo(e.target.value); setPendingRequestId(null); }} disabled={busy}>{studioSettings[studio].secondOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
     </div>
-    <label className="image-prompt-label">{item.promptLabel}<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={5} placeholder={item.placeholder} /></label>
+    <label className="image-prompt-label">{item.promptLabel}<textarea value={prompt} onChange={(e) => { setPrompt(e.target.value); setPendingRequestId(null); }} rows={5} placeholder={item.placeholder} /></label>
     <div className="creative-controls"><label>محرك الذكاء الاصطناعي<select value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)} disabled={busy}><option value="openai">OpenAI</option><option value="anthropic">Claude</option><option value="google">Gemini</option><option value="mistral">Mistral</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="xai">Grok (xAI)</option><option value="cohere">Cohere</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option></select></label><span>يلزم ربط مفتاح المحرك المختار</span></div>
     <button className="image-generate-btn" onClick={() => void generate()} disabled={busy || !prompt.trim()}>{busy ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />}{busy ? "جارٍ إنشاء المحتوى..." : "إنشاء المحتوى"}</button>
     {notice && <p className="image-studio-notice" role="status">{notice}</p>}
