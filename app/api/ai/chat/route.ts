@@ -21,16 +21,32 @@ async function getAuthenticatedUser(request: Request) {
   return { ...user, token, url, anon };
 }
 
-async function recordJob(user: { id: string; token: string; url: string; anon: string }, serviceType: string, prompt: string, result: Record<string, unknown>) {
+async function createGenerationJob(user: { id: string; token: string; url: string; anon: string }, serviceType: string, prompt: string): Promise<string | null> {
   try {
-    await fetch(user.url + "/rest/v1/generation_jobs", {
+    const response = await fetch(user.url + "/rest/v1/generation_jobs", {
       method: "POST",
+      headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ owner_id: user.id, service_type: serviceType, prompt, status: "processing", result: {} }),
+      cache: "no-store", signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) return null;
+    const rows = await response.json() as Array<{ id?: string }>;
+    return typeof rows?.[0]?.id === "string" ? rows[0].id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function updateGenerationJob(user: { id: string; token: string; url: string; anon: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}) {
+  try {
+    await fetch(user.url + "/rest/v1/generation_jobs?id=eq." + encodeURIComponent(jobId) + "&owner_id=eq." + encodeURIComponent(user.id), {
+      method: "PATCH",
       headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ owner_id: user.id, service_type: serviceType, prompt, status: "completed", result }),
+      body: JSON.stringify({ status, result }),
       cache: "no-store", signal: AbortSignal.timeout(12000)
     });
   } catch {
-    // Generation output remains available if optional history logging fails.
+    // Keep the generation response independent from optional history updates.
   }
 }
 
@@ -52,9 +68,12 @@ function extractGoogle(data: any) {
 export async function POST(request: Request) {
   let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
   let generationSucceeded = false;
+  let generationJobId: string | null = null;
+  let generationUser: { id: string; token: string; url: string; anon: string } | null = null;
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return json({ error: "سجّل الدخول أولاً حتى تستخدم المساعد الذكي." }, 401);
+    generationUser = user;
 
     const body = await request.json() as { provider?: Provider; messages?: ChatMessage[]; studio?: string };
     const provider = body.provider;
@@ -86,6 +105,9 @@ export async function POST(request: Request) {
     const reserved = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, idempotencyKey: operationId, metadata: creditMetadata });
     if (!reserved.ok) return json({ error: reserved.error }, reserved.status);
     reservation = { url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
+
+    generationJobId = await createGenerationJob(user, studio, safeMessages[safeMessages.length - 1].content);
+    if (!generationJobId) return json({ error: "تعذر تسجيل عملية التوليد. لم يبدأ المحرك، وستتم إعادة النقاط تلقائياً." }, 503);
 
     const studioInstructions: Record<string, string> = {
       coding: "أنت مهندس برمجيات خبير في NEXORA AI. اكتب كوداً عملياً واضحاً، اقترح بنية ملفات، نفّذ الحل خطوة بخطوة، أضف اختبارات وأوامر تشغيل، واذكر أي افتراضات. لا تدّع تشغيل الكود أو نشره ما لم يحدث فعلياً.",
@@ -213,7 +235,7 @@ export async function POST(request: Request) {
     }
 
     if (!answer.trim()) return json({ error: "عاد المحرك برد فارغ. جرّب مرة أخرى." }, 502);
-    await recordJob(user, studio, safeMessages[safeMessages.length - 1].content, { provider });
+    await updateGenerationJob(user, generationJobId, "completed", { provider });
     generationSucceeded = true;
     return json({ answer, provider, studio });
   } catch (error) {
@@ -222,6 +244,10 @@ export async function POST(request: Request) {
     }
     return json({ error: "حدث خطأ غير متوقع أثناء الاتصال بالمحرك. حاول مرة أخرى." }, 500);
   } finally {
+    if (generationJobId && generationUser && !generationSucceeded) {
+      // Failed attempts no longer consume the daily generation quota.
+      await updateGenerationJob(generationUser, generationJobId, "failed");
+    }
     if (reservation && !generationSucceeded) {
       await refundCredits({
         url: reservation.url, ownerId: reservation.ownerId, email: reservation.email,
