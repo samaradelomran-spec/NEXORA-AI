@@ -36,7 +36,7 @@ export default function MusicStudio() {
   async function generate() {
     if (!prompt.trim() || busy) return;
     const accessToken = await token();
-    if (!accessToken) { setNotice("سجّل الدخول أولاً لإنشاء الموسيقى."); return; }
+    if (!accessToken) { setNotice(t.loginRequired); return; }
     setBusy(true); setNotice(""); setAudioUrl(""); setJobId(""); setStatus("PENDING");
     try {
       const response = await fetch("/api/ai/engine", {
@@ -45,8 +45,8 @@ export default function MusicStudio() {
         body: JSON.stringify({ task: "music", prompt, duration: Number(duration), instrumental, kind })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "تعذر إرسال الموسيقى.");
-      setJobId(data.jobId); setNotice(kind === "music" ? "تم إرسال الموسيقى إلى Runway." : "تم إرسال المؤثر الصوتي إلى Runway.");
+      if (!response.ok) throw new Error(data.error || t.createError);
+      setJobId(data.jobId); setNotice(kind === "music" ? t.createMusic : t.createSfx);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t.generic);
       setBusy(false); setStatus("");
@@ -78,7 +78,7 @@ export default function MusicStudio() {
     };
     timer = setTimeout(poll, 4000);
     return () => { active = false; clearTimeout(timer); };
-  }, [jobId, audioUrl, status, kind]);
+  }, [jobId, audioUrl, status, kind, locale]);
 
   return <section className="music-studio-panel">
     <div className="image-studio-head"><div><span className="section-kicker">{t.kicker}</span><h3>{t.title}</h3><p>{t.intro}</p></div><span><Music2 size={22} /></span></div>
