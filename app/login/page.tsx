@@ -21,14 +21,19 @@ export default function LoginPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { setMessage("تسجيل الدخول غير متاح بعد: يجب إعداد Supabase أولاً."); return; }
     setBusy(true); setMessage("");
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${window.location.origin}/workspace`,
-        ...(provider === "azure" ? { scopes: "email" } : {})
-      }
-    });
-    if (error) { setMessage(error.message); setBusy(false); }
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/workspace`,
+          ...(provider === "azure" ? { scopes: "email" } : {})
+        }
+      });
+      if (error) throw error;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر بدء تسجيل الدخول عبر هذا المزود. تحقق من إعداداته وحاول مجدداً.");
+      setBusy(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -56,9 +61,15 @@ export default function LoginPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !email.trim()) { setMessage("اكتب بريدك الإلكتروني أولاً."); return; }
     setBusy(true); setMessage("");
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
-    setMessage(error ? error.message : "إذا كان البريد مسجلاً، ستصلك رسالة لإعادة تعيين كلمة المرور.");
-    setBusy(false);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+      if (error) throw error;
+      setMessage("إذا كان البريد مسجلاً، ستصلك رسالة لإعادة تعيين كلمة المرور.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر إرسال رسالة الاسترداد. حاول مرة أخرى.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
