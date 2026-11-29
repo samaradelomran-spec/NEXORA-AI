@@ -21,11 +21,13 @@ async function getAuthenticatedUser(request: Request) {
   return { ...user, token, url, anon };
 }
 
-async function updateGenerationJob(user: { id: string; token: string; url: string; anon: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}): Promise<boolean> {
+async function updateGenerationJob(user: { id: string; url: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}): Promise<boolean> {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return false;
   try {
     const response = await fetch(user.url + "/rest/v1/generation_jobs?id=eq." + encodeURIComponent(jobId) + "&owner_id=eq." + encodeURIComponent(user.id), {
       method: "PATCH",
-      headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=minimal" },
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ status, result }),
       cache: "no-store", signal: AbortSignal.timeout(12000)
     });
