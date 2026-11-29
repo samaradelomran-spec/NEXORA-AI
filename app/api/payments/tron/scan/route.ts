@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const TOKEN = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
@@ -8,7 +10,10 @@ function micros(value: string | number) {
 export async function GET(request: Request) {
   const secret = process.env.PAYMENT_CRON_SECRET;
   const auth = request.headers.get("authorization") || "";
-  if (!secret || auth !== "Bearer " + secret) return Response.json({ error: "غير مصرح." }, { status: 401 });
+  const supplied = auth.startsWith("Bearer ") ? Buffer.from(auth.slice(7), "utf8") : Buffer.alloc(0);
+  const expected = Buffer.from(secret || "", "utf8");
+  const authorized = Boolean(secret && supplied.length === expected.length && timingSafeEqual(supplied, expected));
+  if (!authorized) return Response.json({ error: "غير مصرح." }, { status: 401 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const wallet = process.env.NEXORA_TRON_RECEIVE_ADDRESS, tronKey = process.env.TRONGRID_API_KEY;
   if (!url || !key || !wallet || !tronKey) return Response.json({ error: "إعداد مراقبة TRON غير مكتمل." }, { status: 503 });
