@@ -8,8 +8,20 @@ import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 
 type OAuthProvider = "google" | "azure" | "apple";
 
+type Locale = "en" | "ar" | "fr" | "es" | "de";
+const copy = {
+  en: {back:"Back to NEXORA",welcome:"Welcome back.",begin:"Start your journey.",loginSub:"Sign in and continue where you left off.",signupSub:"Create your NEXORA account and bring your ideas to life.",google:"Continue with Google",microsoft:"Continue with Microsoft",apple:"Continue with Apple",or:"Or continue with email",signIn:"Sign in",signUp:"Create account",name:"Name",yourName:"Your name",email:"Email address",password:"Password",passwordHint:"At least 6 characters",forgot:"Forgot password?",wait:"Please wait...",returning:"Sign in",create:"Create account",security:"Never share your password or recovery codes.",configured:"Supabase connection settings detected.",notConfigured:"Account interface is ready; Supabase and identity providers still need configuration.",noSupabase:"Sign-in is unavailable: configure Supabase first.",dbMissing:"Database connection is not configured. Add your Supabase URL and public key to environment variables.",sent:"Account request submitted. Check your email to confirm if email confirmation is enabled.",unexpected:"Something went wrong. Please try again.",emailFirst:"Enter your email address first.",resetSent:"If the email is registered, a password reset message will be sent.",resetError:"Could not send the recovery email. Please try again.",providerError:"Could not start sign-in with this provider. Check its configuration and try again."},
+  ar: {back:"العودة إلى NEXORA",welcome:"مرحباً بعودتك.",begin:"ابدأ رحلتك.",loginSub:"سجّل الدخول وتابع أعمالك من حيث توقفت.",signupSub:"أنشئ حساب NEXORA وابدأ ببناء أفكارك.",google:"{t.google}",microsoft:"{t.microsoft}",apple:"{t.apple}",or:"{t.or}",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",name:"الاسم",yourName:"اسمك",email:"البريد الإلكتروني",password:"كلمة المرور",passwordHint:"6 أحرف على الأقل",forgot:"نسيت كلمة المرور؟",wait:t.wait,returning:"تسجيل الدخول",create:"إنشاء الحساب",security:"لا تشارك كلمة المرور أو مفاتيح الاسترداد مع أي شخص.",configured:"تم العثور على إعداد اتصال Supabase.",notConfigured:"واجهة الحساب جاهزة، وينتظر تفعيل اتصال Supabase ومزوّدي الدخول.",noSupabase:t.noSupabase,dbMissing:t.dbMissing,sent:t.sent,unexpected:t.unexpected,emailFirst:t.emailFirst,resetSent:t.resetSent,resetError:t.resetError,providerError:t.providerError},
+  fr: {back:"Retour à NEXORA",welcome:"Ravi de vous revoir.",begin:"Commencez votre parcours.",loginSub:"Connectez-vous et reprenez là où vous en étiez.",signupSub:"Créez votre compte NEXORA et donnez vie à vos idées.",google:"Continuer avec Google",microsoft:"Continuer avec Microsoft",apple:"Continuer avec Apple",or:"Ou continuer par e-mail",signIn:"Connexion",signUp:"Créer un compte",name:"Nom",yourName:"Votre nom",email:"Adresse e-mail",password:"Mot de passe",passwordHint:"Au moins 6 caractères",forgot:"Mot de passe oublié ?",wait:"Veuillez patienter...",returning:"Connexion",create:"Créer le compte",security:"Ne partagez jamais votre mot de passe ni vos codes de récupération.",configured:"Connexion Supabase détectée.",notConfigured:"L’interface est prête ; Supabase et les fournisseurs d’identité doivent encore être configurés.",noSupabase:"Connexion indisponible : configurez d’abord Supabase.",dbMissing:"La base de données n’est pas configurée. Ajoutez l’URL Supabase et la clé publique aux variables d’environnement.",sent:"Demande de création envoyée. Vérifiez votre e-mail pour confirmer si cette option est activée.",unexpected:"Une erreur est survenue. Réessayez.",emailFirst:"Saisissez d’abord votre adresse e-mail.",resetSent:"Si cette adresse existe, un e-mail de réinitialisation sera envoyé.",resetError:"Impossible d’envoyer l’e-mail de récupération. Réessayez.",providerError:"Impossible de démarrer la connexion avec ce fournisseur. Vérifiez sa configuration."},
+  es: {back:"Volver a NEXORA",welcome:"Qué bueno verte de nuevo.",begin:"Comienza tu recorrido.",loginSub:"Inicia sesión y continúa donde lo dejaste.",signupSub:"Crea tu cuenta NEXORA y convierte tus ideas en realidad.",google:"Continuar con Google",microsoft:"Continuar con Microsoft",apple:"Continuar con Apple",or:"O continuar con correo electrónico",signIn:"Iniciar sesión",signUp:"Crear cuenta",name:"Nombre",yourName:"Tu nombre",email:"Correo electrónico",password:"Contraseña",passwordHint:"Al menos 6 caracteres",forgot:"¿Olvidaste tu contraseña?",wait:"Espera un momento...",returning:"Iniciar sesión",create:"Crear cuenta",security:"Nunca compartas tu contraseña ni tus códigos de recuperación.",configured:"Se detectó la configuración de conexión de Supabase.",notConfigured:"La interfaz está lista; aún falta configurar Supabase y los proveedores de identidad.",noSupabase:"El inicio de sesión no está disponible: configura Supabase primero.",dbMissing:"La base de datos no está configurada. Añade la URL de Supabase y la clave pública a las variables de entorno.",sent:"Solicitud de cuenta enviada. Revisa tu correo para confirmarla si está activada la confirmación.",unexpected:"Ocurrió un error. Inténtalo de nuevo.",emailFirst:"Introduce primero tu correo electrónico.",resetSent:"Si el correo está registrado, recibirás un mensaje para restablecer la contraseña.",resetError:"No se pudo enviar el correo de recuperación. Inténtalo de nuevo.",providerError:"No se pudo iniciar sesión con este proveedor. Revisa su configuración."},
+  de: {back:"Zurück zu NEXORA",welcome:"Willkommen zurück.",begin:"Starte deine Reise.",loginSub:"Melde dich an und mache dort weiter, wo du aufgehört hast.",signupSub:"Erstelle dein NEXORA-Konto und verwirkliche deine Ideen.",google:"Weiter mit Google",microsoft:"Weiter mit Microsoft",apple:"Weiter mit Apple",or:"Oder mit E-Mail fortfahren",signIn:"Anmelden",signUp:"Konto erstellen",name:"Name",yourName:"Dein Name",email:"E-Mail-Adresse",password:"Passwort",passwordHint:"Mindestens 6 Zeichen",forgot:"Passwort vergessen?",wait:"Bitte warten...",returning:"Anmelden",create:"Konto erstellen",security:"Teile niemals dein Passwort oder deine Wiederherstellungscodes.",configured:"Supabase-Verbindungseinstellungen erkannt.",notConfigured:"Die Kontooberfläche ist bereit; Supabase und Identitätsanbieter müssen noch eingerichtet werden.",noSupabase:"Anmeldung nicht verfügbar: Richte zuerst Supabase ein.",dbMissing:"Die Datenbankverbindung ist nicht eingerichtet. Ergänze Supabase-URL und öffentlichen Schlüssel in den Umgebungsvariablen.",sent:"Kontoanfrage gesendet. Prüfe deine E-Mails zur Bestätigung, falls aktiviert.",unexpected:"Ein Fehler ist aufgetreten. Bitte versuche es erneut.",emailFirst:"Gib zuerst deine E-Mail-Adresse ein.",resetSent:"Falls die E-Mail registriert ist, erhältst du eine Nachricht zum Zurücksetzen des Passworts.",resetError:"Die Wiederherstellungs-E-Mail konnte nicht gesendet werden. Bitte erneut versuchen.",providerError:"Die Anmeldung bei diesem Anbieter konnte nicht gestartet werden. Prüfe die Konfiguration."}
+} as const;
+
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [locale, setLocale] = useState<Locale>("en");
+  const t = copy[locale];
+  const rtl = locale === "ar";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -73,14 +85,14 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-shell nx-auth-shell" dir="rtl" lang="ar">
+    <main className="auth-shell nx-auth-shell" dir={rtl ? "rtl" : "ltr"} lang={locale}>
       <div className="nx-auth-backdrop" />
       <section className="auth-card nx-auth-card">
-        <Link href="/" className="auth-back"><ArrowRight size={17} /> العودة إلى NEXORA</Link>
+        <Link href="/" className="auth-back"><ArrowRight size={17} /> {t.back}</Link>
         <div className="nx-auth-logo"><span className="nx-auth-orb nx-auth-planet" aria-hidden="true" /><b>NEXORA <i>AI</i></b></div>
-        <p className="auth-kicker">YOUR CREATIVE SPACE</p>
-        <h1>{mode === "login" ? "مرحباً بعودتك." : "ابدأ رحلتك."}</h1>
-        <p className="auth-subtitle">{mode === "login" ? "سجّل الدخول وتابع أعمالك من حيث توقفت." : "أنشئ حساب NEXORA وابدأ ببناء أفكارك."}</p>
+        <div className="nx-auth-language"><label htmlFor="auth-locale">Language</label><select id="auth-locale" value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></div><p className="auth-kicker">YOUR CREATIVE SPACE</p>
+        <h1>{mode === "login" ? t.welcome : t.begin}</h1>
+        <p className="auth-subtitle">{mode === "login" ? t.loginSub : t.signupSub}</p>
 
         <div className="nx-social-auth">
           <button type="button" onClick={() => void signInWithProvider("google")} disabled={busy}><span className="nx-provider-g">G</span><b>المتابعة باستخدام Google</b></button>
@@ -90,19 +102,19 @@ export default function LoginPage() {
 
         <div className="nx-auth-divider"><span>أو باستخدام البريد الإلكتروني</span></div>
         <div className="auth-tabs">
-          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setMessage(""); }}>تسجيل الدخول</button>
-          <button type="button" className={mode === "signup" ? "active" : ""} onClick={() => { setMode("signup"); setMessage(""); }}>إنشاء حساب</button>
+          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setMessage(""); }}>{t.signIn}</button>
+          <button type="button" className={mode === "signup" ? "active" : ""} onClick={() => { setMode("signup"); setMessage(""); }}>{t.signUp}</button>
         </div>
         <form onSubmit={handleSubmit} className="auth-form">
-          {mode === "signup" && <label><span>الاسم</span><input type="text" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="اسمك" /></label>}
-          <label><span><Mail size={15} /> البريد الإلكتروني</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" /></label>
-          <label><span><LockKeyhole size={15} /> كلمة المرور</span><input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6 أحرف على الأقل" /></label>
-          {mode === "login" && <button className="auth-reset" type="button" onClick={() => void handlePasswordReset()} disabled={busy}>نسيت كلمة المرور؟</button>}
-          <button className="auth-submit" type="submit" disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "login" ? "تسجيل الدخول" : "إنشاء الحساب"}</button>
+          {mode === "signup" && <label><span>{t.name}</span><input type="text" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} placeholder={t.yourName} /></label>}
+          <label><span><Mail size={15} /> {t.email}</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" /></label>
+          <label><span><LockKeyhole size={15} /> {t.password}</span><input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t.passwordHint} /></label>
+          {mode === "login" && <button className="auth-reset" type="button" onClick={() => void handlePasswordReset()} disabled={busy}>{t.forgot}</button>}
+          <button className="auth-submit" type="submit" disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "login" ? t.returning : t.create}</button>
         </form>
         {message && <p className="auth-message" role="status">{message}</p>}
-        <p className="auth-status">{configured ? "تم العثور على إعداد اتصال Supabase." : "واجهة الحساب جاهزة، وينتظر تفعيل اتصال Supabase ومزوّدي الدخول."}</p>
-        <p className="auth-foot">لا تشارك كلمة المرور أو مفاتيح الاسترداد مع أي شخص.</p>
+        <p className="auth-status">{configured ? t.configured : t.notConfigured}</p>
+        <p className="auth-foot">{t.security}</p>
       </section>
     </main>
   );
