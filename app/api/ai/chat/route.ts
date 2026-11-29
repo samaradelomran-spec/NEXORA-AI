@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { checkDailyGenerationLimit, reserveGenerationJob } from "../../../../lib/server/generation-jobs";
 import { ensureCreditBalance, chargeCredits, refundCredits, studioCreditCost } from "../../../../lib/server/credits";
 
@@ -59,7 +59,10 @@ export async function POST(request: Request) {
     if (!user) return json({ error: "سجّل الدخول أولاً حتى تستخدم المساعد الذكي." }, 401);
     generationUser = user;
 
-    const body = await request.json() as { provider?: Provider; messages?: ChatMessage[]; studio?: string };
+    const body = await request.json() as { provider?: Provider; messages?: ChatMessage[]; studio?: string; idempotencyKey?: string };
+    if (body.idempotencyKey !== undefined && (typeof body.idempotencyKey !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.idempotencyKey))) {
+      return json({ error: "معرّف الطلب غير صالح." }, 400);
+    }
     const provider = body.provider;
     const messages = body.messages;
     const studio = ["coding", "software", "web", "games", "cinema", "series"].includes(body.studio || "") ? body.studio! : "assistant";
@@ -84,17 +87,20 @@ export async function POST(request: Request) {
     const creditAmount = studioCreditCost(studio);
     const creditCheck = await ensureCreditBalance({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount });
     if (!creditCheck.ok) return json({ error: creditCheck.error }, creditCheck.status);
-    const operationId = randomUUID();
-    const creditMetadata = { provider, studio };
-    const reserved = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, idempotencyKey: operationId, metadata: creditMetadata });
+    const operationId = body.idempotencyKey || randomUUID();
+    const lastPrompt = safeMessages[safeMessages.length - 1].content;
+    const promptFingerprint = createHash("sha256").update(studio + ":" + lastPrompt).digest("hex");
+    const creditIdempotencyKey = operationId + ":" + promptFingerprint;
+    const creditMetadata = { provider, studio, request_id: operationId };
+    const reserved = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, idempotencyKey: creditIdempotencyKey, metadata: creditMetadata });
     if (!reserved.ok) return json({ error: reserved.error }, reserved.status);
-    reservation = { url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
+    reservation = { url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, idempotencyKey: creditIdempotencyKey, metadata: creditMetadata };
 
     const jobReservation = await reserveGenerationJob({
       url: user.url,
       ownerId: user.id,
       serviceType: studio,
-      prompt: safeMessages[safeMessages.length - 1].content,
+      prompt: lastPrompt,
       dailyLimit: usage.limit,
       requestId: operationId
     });
@@ -103,6 +109,23 @@ export async function POST(request: Request) {
         ? "وصلت إلى حدك اليومي (" + jobReservation.limit + " عملية). جرّب غداً أو انتقل إلى Pro."
         : "تعذر تسجيل عملية التوليد. لم يبدأ المحرك، وستتم إعادة النقاط تلقائياً.";
       return json({ error: message }, jobReservation.reason === "limit" ? 429 : 503);
+    }
+    if (jobReservation.duplicate) {
+      // The same client request was already charged/reserved. Never refund or invoke the provider twice.
+      reservation = null;
+      if (jobReservation.status === "completed" && typeof jobReservation.result.answer === "string") {
+        generationSucceeded = true;
+        return json({
+          answer: jobReservation.result.answer,
+          provider: typeof jobReservation.result.provider === "string" ? jobReservation.result.provider : provider,
+          studio,
+          replayed: true
+        });
+      }
+      if (jobReservation.status === "processing" || jobReservation.status === "queued") {
+        return json({ error: "هذا الطلب قيد التنفيذ بالفعل. انتظر لحظات ثم أعد المحاولة بنفس الطلب.", retryWithNewKey: false }, 409);
+      }
+      return json({ error: "لم يكتمل الطلب السابق. أعد المحاولة لإرسال طلب جديد.", retryWithNewKey: true }, 409);
     }
     generationJobId = jobReservation.jobId;
 
@@ -232,7 +255,7 @@ export async function POST(request: Request) {
     }
 
     if (!answer.trim()) return json({ error: "عاد المحرك برد فارغ. جرّب مرة أخرى." }, 502);
-    await updateGenerationJob(user, generationJobId, "completed", { provider });
+    await updateGenerationJob(user, generationJobId, "completed", { provider, answer });
     generationSucceeded = true;
     return json({ answer, provider, studio });
   } catch (error) {
