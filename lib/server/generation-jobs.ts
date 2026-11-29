@@ -1,4 +1,4 @@
-type UsageArgs = { url: string; anon: string; token: string; ownerId: string; serviceType: string };
+type UsageArgs = { url: string; anon: string; token: string; ownerId: string; serviceType: string; requestId?: string };
 
 const fallbackLimits: Record<string, { free: number; pro: number }> = {
   assistant: { free: 10, pro: 40 },
@@ -49,6 +49,22 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
       if (Number.isFinite(configuredLimit) && configuredLimit >= 0) limit = configuredLimit;
     }
 
+    let hasExistingRequest = false;
+    if (args.requestId) {
+      const existingQuery = new URLSearchParams({
+        owner_id: "eq." + args.ownerId,
+        request_id: "eq." + args.requestId,
+        select: "id",
+        limit: "1"
+      });
+      const existingResponse = await fetch(args.url + "/rest/v1/generation_jobs?" + existingQuery.toString(), {
+        headers, cache: "no-store", signal: AbortSignal.timeout(12000)
+      });
+      if (!existingResponse.ok) return { allowed: false, used: 0, limit, plan, reason: "database" };
+      const existingRows = await existingResponse.json() as Array<{ id?: string }>;
+      hasExistingRequest = typeof existingRows?.[0]?.id === "string";
+    }
+
     const midnight = new Date();
     midnight.setUTCHours(0, 0, 0, 0);
     const query = "?owner_id=eq." + encodeURIComponent(args.ownerId) +
@@ -65,7 +81,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
     const totalText = contentRange.split("/")[1];
     const used = totalText && totalText !== "*" ? Number(totalText) : 0;
     if (!Number.isFinite(used)) return { allowed: false, used: 0, limit, plan, reason: "database" };
-    return used >= limit
+    return used >= limit && !hasExistingRequest
       ? { allowed: false, used, limit, plan, reason: "limit" }
       : { allowed: true, used, limit, plan };
   } catch {
