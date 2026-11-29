@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json() as { userId?: string; amount?: number; description?: string; idempotencyKey?: string };
-    if (!body.userId || !/^[0-9a-f-]{36}$/i.test(body.userId)) return Response.json({ error: "معرّف المستخدم غير صالح." }, { status: 400 });
+    if (!body.userId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.userId)) return Response.json({ error: "معرّف المستخدم غير صالح." }, { status: 400 });
     const amount = Number(body.amount);
     if (!Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1000000) return Response.json({ error: "أدخل عدداً صحيحاً بين -1,000,000 و1,000,000 باستثناء الصفر." }, { status: 400 });
     const description = String(body.description || "تعديل رصيد من لوحة الإدارة").trim().slice(0, 240);
