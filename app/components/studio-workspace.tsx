@@ -37,7 +37,23 @@ export default function StudioWorkspace({ id, title, desc, initialPrompt = "" }:
   useEffect(() => {
     try {
       const stored = localStorage.getItem("nexora-local-drafts");
-      if (stored) setDrafts(JSON.parse(stored) as Draft[]);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter((item): item is Draft =>
+            Boolean(item) &&
+            typeof item === "object" &&
+            typeof item.id === "string" &&
+            typeof item.studio === "string" &&
+            typeof item.title === "string" &&
+            typeof item.prompt === "string" &&
+            typeof item.format === "string" &&
+            typeof item.resolution === "string" &&
+            typeof item.createdAt === "string"
+          ).slice(0, 30);
+          setDrafts(valid);
+        }
+      }
     } catch { /* Ignore unavailable local storage */ }
   }, []);
 
