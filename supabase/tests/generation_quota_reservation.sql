@@ -14,6 +14,9 @@ declare
   v_third jsonb;
   v_first_id uuid;
 begin
+  insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values (v_owner, 'authenticated', 'authenticated', v_owner::text || '@nexora-test.invalid', '{}'::jsonb, '{}'::jsonb, now(), now());
+
   v_first := public.nexora_reserve_generation_job(v_owner, 'assistant', 'first prompt', 1, v_request_one);
   if (v_first->>'allowed')::boolean is distinct from true then
     raise exception 'Expected the first reservation to be allowed: %', v_first;
