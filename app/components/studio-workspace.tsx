@@ -24,7 +24,7 @@ export default function StudioWorkspace({ id, title, desc, initialPrompt = "" }:
   const { locale } = useNexoraLocale();
   const t = words[locale];
   const localizedFormats = t.formats[id as keyof typeof t.formats] || t.formats.assistant;
-  const [format, setFormat] = useState(localizedFormats[0]);
+  const [format, setFormat] = useState<string>(localizedFormats[0]);
   const [resolution, setResolution] = useState("2K");
   const [prompt, setPrompt] = useState("");
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -55,7 +55,7 @@ export default function StudioWorkspace({ id, title, desc, initialPrompt = "" }:
     } catch { /* Ignore unavailable local storage */ }
   }, []);
 
-  useEffect(() => { setFormat((words[locale].formats as Record<string, string[]>)[id]?.[0] || words[locale].formats.assistant[0]); setSaved(false); }, [id, locale]);
+  useEffect(() => { setFormat((words[locale].formats as unknown as Record<string, string[]>)[id]?.[0] || words[locale].formats.assistant[0]); setSaved(false); }, [id, locale]);
 
   async function saveDraft() {
     if (!prompt.trim() || saving) return;
