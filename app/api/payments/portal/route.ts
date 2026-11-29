@@ -3,9 +3,13 @@ async function getUser(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
-  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store" });
-  if (!response.ok) return null;
-  return { user: await response.json() as { id: string }, token, url, anon };
+  try {
+    const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    return { user: await response.json() as { id: string }, token, url, anon };
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request: Request) {
@@ -16,7 +20,7 @@ export async function POST(request: Request) {
 
   try {
     const lookup = await fetch(auth.url + "/rest/v1/subscriptions?owner_id=eq." + auth.user.id + "&select=plan,status,provider_subscription_id&limit=1", {
-      headers: { apikey: auth.anon, Authorization: "Bearer " + auth.token }, cache: "no-store"
+      headers: { apikey: auth.anon, Authorization: "Bearer " + auth.token }, cache: "no-store", signal: AbortSignal.timeout(12000)
     });
     if (!lookup.ok) return Response.json({ error: "تعذر قراءة اشتراكك." }, { status: 502 });
     const rows = await lookup.json();
@@ -26,7 +30,7 @@ export async function POST(request: Request) {
     }
 
     const stripeSubscription = await fetch("https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(subscription.provider_subscription_id), {
-      headers: { Authorization: "Bearer " + secret }, cache: "no-store"
+      headers: { Authorization: "Bearer " + secret }, cache: "no-store", signal: AbortSignal.timeout(15000)
     });
     const stripeData = await stripeSubscription.json();
     const customerId = typeof stripeData.customer === "string" ? stripeData.customer : stripeData.customer?.id;
@@ -35,7 +39,7 @@ export async function POST(request: Request) {
     const form = new URLSearchParams({ customer: customerId, return_url: new URL(request.url).origin + "/pricing" });
     const session = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
       method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded" },
-      body: form, cache: "no-store"
+      body: form, cache: "no-store", signal: AbortSignal.timeout(20000)
     });
     const data = await session.json();
     if (!session.ok || !data.url) return Response.json({ error: "تعذر فتح بوابة إدارة الاشتراك." }, { status: 502 });
