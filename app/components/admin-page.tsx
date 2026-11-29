@@ -9,6 +9,17 @@ type Payment = { id: string; owner_id: string; package_code: string; credits: nu
 type SystemCheck = { id: string; label: string; configured: boolean; required: string[]; note: string };
 type SystemStatus = { status: string; summary: { configured: number; total: number }; checks: SystemCheck[]; providers: { id: string; name: string; configured: boolean; integrated: boolean }[]; verification: string; checkedAt: string };
 type HealthReport = { status: string; summary: { passed: number; total: number }; checks: { id: string; label: string; ok: boolean; detail: string; latencyMs: number | null }[]; checkedAt: string; note: string };
+async function getAdminAccessToken(): Promise<string | null> {
+  try {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getSession();
+    if (error) return null;
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
 type AdminData = {
   counts: { users: number; jobs: number; completedJobs: number; activeSubscriptions: number };
   users: { id: string; email: string; displayName: string; createdAt: string; plan: string; subscriptionStatus: string }[];
@@ -32,18 +43,16 @@ export default function AdminPage() {
 
   useEffect(() => {
     async function load() {
-      const supabase = getSupabaseBrowserClient();
-      if (!supabase) { setError("إعداد Supabase غير موجود."); setLoading(false); return; }
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) { setError("سجّل الدخول بحساب المسؤول."); setLoading(false); return; }
       try {
-        const response = await fetch("/api/admin/overview", { headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store" });
+        const accessToken = await getAdminAccessToken();
+        if (!accessToken) { setError("تعذر التحقق من الجلسة. سجّل الدخول مجدداً."); return; }
+        const response = await fetch("/api/admin/overview", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "تعذر تحميل لوحة الإدارة.");
         setData(result as AdminData);
         const statusResponse = await fetch("/api/system/status", { cache: "no-store" });
         if (statusResponse.ok) setSystemStatus(await statusResponse.json() as SystemStatus);
-        const paymentResponse = await fetch("/api/admin/payments", { headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store" });
+        const paymentResponse = await fetch("/api/admin/payments", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
         if (paymentResponse.ok) { const paymentData = await paymentResponse.json(); setPayments(paymentData.payments || []); }
       } catch (err) { setError(err instanceof Error ? err.message : "حدث خطأ."); }
       finally { setLoading(false); }
@@ -52,14 +61,13 @@ export default function AdminPage() {
   }, []);
 
   async function runHealthCheck() {
-    const supabase = getSupabaseBrowserClient();
-    const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
-    if (!session?.access_token) { setHealthError("انتهت الجلسة. سجّل الدخول مجدداً."); return; }
+    const accessToken = await getAdminAccessToken();
+    if (!accessToken) { setHealthError("انتهت الجلسة أو تعذر التحقق منها. سجّل الدخول مجدداً."); return; }
     setHealthBusy(true); setHealthError("");
     try {
       const response = await fetch("/api/admin/health", {
         method: "POST",
-        headers: { Authorization: "Bearer " + session.access_token },
+        headers: { Authorization: "Bearer " + accessToken },
         cache: "no-store"
       });
       const result = await response.json();
@@ -71,12 +79,11 @@ export default function AdminPage() {
   }
 
   async function adjustCredits() {
-    const supabase = getSupabaseBrowserClient();
-    const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
-    if (!session?.access_token) { setCreditMessage("انتهت الجلسة. سجّل الدخول مجدداً."); return; }
+    const accessToken = await getAdminAccessToken();
+    if (!accessToken) { setCreditMessage("انتهت الجلسة أو تعذر التحقق منها. سجّل الدخول مجدداً."); return; }
     setCreditBusy(true); setCreditMessage("");
     try {
-      const response = await fetch("/api/admin/credits", { method: "POST", headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ userId: creditUserId.trim(), amount: Number(creditAmount), description: "تعديل رصيد من لوحة الإدارة", idempotencyKey: crypto.randomUUID() }) });
+      const response = await fetch("/api/admin/credits", { method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }, body: JSON.stringify({ userId: creditUserId.trim(), amount: Number(creditAmount), description: "تعديل رصيد من لوحة الإدارة", idempotencyKey: crypto.randomUUID() }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "تعذر تعديل الرصيد.");
       setCreditMessage("تم تحديث الرصيد. الرصيد الجديد: " + result.balance + " نقطة.");
