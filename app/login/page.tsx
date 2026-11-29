@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, LockKeyhole, Mail, Sparkles } from "lucide-react";
+import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 
 type OAuthProvider = "google" | "azure" | "apple";
