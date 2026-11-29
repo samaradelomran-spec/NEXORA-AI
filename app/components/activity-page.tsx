@@ -16,7 +16,9 @@ const words = {
  es:{back:"Volver al espacio de trabajo",kicker:"ACTIVIDAD DE TU CUENTA",title:"Registro de actividad",intro:"Sigue las operaciones de IA registradas en tu cuenta.",noDb:"La base de datos no está configurada",noDbDesc:"Configura Supabase para registrar operaciones en tu cuenta.",empty:"Aún no hay actividad",emptyDesc:"Las operaciones aparecerán aquí cuando uses un motor conectado.",loading:"Cargando actividad...",done:"Completado",pending:"En curso",login:"Inicia sesión para ver tu actividad",assistant:"Asistente de IA",music:"Generación de música",sound_effect:"Generación de efectos de sonido",games:"Generación de juegos",cinema:"Guion de película",series:"Escritura de series",image:"Generación de imágenes",video:"Generación de vídeo",audio:"Generación de audio",web:"Generación de sitios web",game:"Generación de juegos",error:"No se pudo cargar la actividad: "},
  de:{back:"Zurück zum Arbeitsbereich",kicker:"KONTOAKTIVITÄT",title:"Aktivitätsprotokoll",intro:"Verfolge die in deinem Konto gespeicherten KI-Vorgänge.",noDb:"Datenbank ist nicht eingerichtet",noDbDesc:"Richte Supabase ein, um Vorgänge in deinem Konto zu protokollieren.",empty:"Noch keine Aktivität",emptyDesc:"Vorgänge erscheinen hier, sobald du eine verbundene Engine verwendest.",loading:"Aktivität wird geladen...",done:"Abgeschlossen",pending:"In Bearbeitung",login:"Melde dich an, um deine Aktivität zu sehen",assistant:"KI-Assistent",music:"Musikgenerierung",sound_effect:"Soundeffekt-Generierung",games:"Spielgenerierung",cinema:"Film-Drehbuch",series:"Serienschreiben",image:"Bildgenerierung",video:"Videogenerierung",audio:"Audiogenerierung",web:"Website-Erstellung",game:"Spielgenerierung",error:"Aktivität konnte nicht geladen werden: "}
 } as const;
-export default function ActivityPage() {\n  const { locale, setLocale, isRtl } = useNexoraLocale();\n  const t = words[locale];
+export default function ActivityPage() {
+  const { locale, setLocale, isRtl } = useNexoraLocale();
+  const t = words[locale];
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
