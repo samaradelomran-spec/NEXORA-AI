@@ -127,7 +127,7 @@ export default function VideoStudio() {
     };
     timer = setTimeout(poll, 4000);
     return () => { active = false; clearTimeout(timer); };
-  }, [jobId, videoUrl, status]);
+  }, [jobId, videoUrl, status, locale]);
 
   return <section className="video-studio-panel">
     <div className="image-studio-head"><div><span className="section-kicker">{t.kicker}</span><h3>{t.title}</h3><p>{t.intro}</p></div><span><Clapperboard size={22} /></span></div>
