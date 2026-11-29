@@ -40,7 +40,13 @@ export async function POST(request: Request) {
         if (!invoice?.id || !invoice?.expires_at || !invoice?.usdt_amount) return Response.json({ error: "تم إنشاء الفاتورة لكن تعذر قراءة تفاصيلها. راجع سجل الفواتير قبل إعادة المحاولة." }, { status: 502 });
         return Response.json({ invoice: { id: invoice.id, package: body.package, credits: pack.credits, usdPrice: pack.usd, amount: invoice.usdt_amount, expiresAt: invoice.expires_at }, wallet, network: "TRON (TRC20)", token: "USDT" }, { headers: { "Cache-Control": "no-store" } });
       }
-      if (res.status !== 409) return Response.json({ error: "تعذر إنشاء فاتورة الدفع. تحقق من ترحيل قاعدة البيانات." }, { status: 502 });
+      const failureText = await res.text().catch(() => "");
+      let failure: { code?: string; message?: string; details?: string } = {};
+      try { failure = JSON.parse(failureText); } catch { /* Keep the response generic below. */ }
+      const amountCollision = res.status === 409 &&
+        failure.code === "23505" &&
+        /payment_invoices_usdt_amount_uidx|usdt_amount/i.test((failure.message || "") + " " + (failure.details || ""));
+      if (!amountCollision) return Response.json({ error: "تعذر إنشاء فاتورة الدفع. تحقق من إعدادات الفواتير أو حاول لاحقاً." }, { status: res.status === 409 ? 409 : 502 });
     }
     return Response.json({ error: "تعذر حجز مبلغ فريد الآن. حاول مجدداً." }, { status: 503 });
   } catch {
