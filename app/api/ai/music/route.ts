@@ -49,6 +49,14 @@ export async function POST(request: Request) {
     const jobId = randomUUID();
     const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: kind === "sfx" ? "إنشاء مؤثر صوتي" : "إنشاء موسيقى", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
     if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
+    const initial = await jobsRest(auth.url, auth.token, auth.anon, "", {
+      method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: kind === "sfx" ? "sound_effect" : "music", prompt, status: "submitting", result: { provider: "runway", model, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
+    });
+    if (!initial.ok) {
+      const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط تعذر تسجيل مهمة الموسيقى", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
+      return Response.json({ error: refund.ok ? "تعذر تسجيل مهمة الموسيقى قبل إرسالها، وأُعيدت نقاطك." : "تعذر تسجيل المهمة وإعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+    }
     const submitted = await fetch("https://api.dev.runwayml.com/v1/" + endpoint, {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Runway-Version": "2024-11-06" },
@@ -60,13 +68,14 @@ export async function POST(request: Request) {
     if (!submitted.ok || !data.id) {
       const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إعادة نقاط إرسال مهمة موسيقية فاشلة", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
       if (!refund.ok) return Response.json({ error: refund.error }, { status: refund.status });
+      await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider: "runway", model, kind, provider_error: "رفض Runway المهمة.", credit_amount: creditAmount, credit_charge_id: jobId, credit_refunded: true } }) });
       return Response.json({ error: "تعذر إرسال الصوت إلى Runway. أُعيدت نقاطك." }, { status: 502 });
     }
-    const saved = await jobsRest(auth.url, auth.token, auth.anon, "", {
-      method: "POST", headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: kind === "sfx" ? "sound_effect" : "music", prompt, status: "queued", result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
+    const saved = await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ status: "queued", result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
     });
-    if (!saved.ok) return Response.json({ error: "قَبِل Runway مهمة الموسيقى وتعذر حفظ سجلها رغم خصم النقاط. معرّف مهمة المزود: " + data.id + ". يرجى التواصل مع الدعم." }, { status: 500 });
+    if (!saved.ok) return Response.json({ error: "قَبِل Runway مهمة الموسيقى وتعذر تحديث سجلها. لم تُعد النقاط لأن المهمة قد تعمل بالفعل. معرّف مهمة المزود: " + data.id }, { status: 500 });
     return Response.json({ jobId, status: "PENDING" });
   } catch {
     return Response.json({ error: "حدث خطأ أثناء إرسال مهمة الموسيقى." }, { status: 500 });
@@ -90,6 +99,7 @@ export async function GET(request: Request) {
     if (!job || job.result?.provider !== "runway") return Response.json({ error: "المهمة غير موجودة في حسابك." }, { status: 404 });
     if (job.status === "completed") return Response.json({ status: "COMPLETED", audioUrl: job.result?.audio_url || null });
     if (job.status === "failed") return Response.json({ status: "FAILED", error: job.result?.provider_error || "فشل إنشاء الصوت." });
+    if (job.status === "submitting") return Response.json({ status: "SUBMITTING", message: "يتم التحقق من إرسال المهمة. لا تعاود الطلب حتى لا تُخصم نقاط مرتين." });
     const requestId = job.result?.request_id;
     if (!requestId) return Response.json({ error: "بيانات مهمة الموسيقى غير مكتملة." }, { status: 409 });
 
