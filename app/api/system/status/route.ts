@@ -10,7 +10,7 @@ export async function GET() {
   const serviceConfigured = has("SUPABASE_SERVICE_ROLE_KEY");
   const checks = [
     { id: "supabase", label: "Supabase للحسابات والبيانات", configured: supabaseConfigured && serviceConfigured, required: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"], note: "وجود المفاتيح لا يثبت وجود الجداول أو نجاح سياسات RLS." },
-    { id: "email-auth", label: "تسجيل البريد الإلكتروني", configured: supabaseConfigured, required: ["إعداد Email Provider وSMTP داخل Supabase"], note: "يلزم اختبار إنشاء الحساب وتأكيد البريد وتسجيل الدخول فعلياً." },
+    { id: "email-auth", label: "تسجيل البريد الإلكتروني", configured: false, required: ["إعداد Email Provider وSMTP داخل Supabase"], note: "يلزم اختبار إنشاء الحساب وتأكيد البريد وتسجيل الدخول فعلياً." },
     { id: "google-oauth", label: "دخول Google", configured: false, required: ["إعداد Google OAuth داخل Supabase ومزود Google"], note: "لا يمكن قراءة حالة إعداد OAuth من متغيرات الموقع؛ يجب اختباره من Supabase." },
     { id: "microsoft-oauth", label: "دخول Microsoft", configured: false, required: ["تفعيل Azure Provider وإعداد بيانات تطبيق Microsoft داخل Supabase"], note: "يلزم اختبار OAuth على نطاق المعاينة والإنتاج." },
     { id: "apple-oauth", label: "دخول Apple", configured: false, required: ["إعداد Apple Service ID والمفتاح وبيانات الفريق داخل Supabase"], note: "يلزم إعداد Apple Developer واختبار تسجيل الدخول." },
@@ -68,7 +68,7 @@ export async function GET() {
     payments: { stripe: stripeReady, tron: tronReady },
     providers,
     auth: {
-      email: supabaseConfigured,
+      email: false,
       google: "requires_supabase_provider_setup",
       microsoft: "requires_supabase_azure_provider_setup",
       apple: "requires_supabase_apple_provider_setup"
