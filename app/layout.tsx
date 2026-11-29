@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NEXORA AI — منصة الإبداع بالذكاء الاصطناعي",
-  description: "مساحة عمل واحدة لإنشاء المواقع والتطبيقات والألعاب والصور والفيديو والصوت باستخدام الذكاء الاصطناعي."
+  title: "NEXORA AI — Create Without Limits",
+  description: "One AI workspace to create websites, apps, games, images, video, and audio."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
