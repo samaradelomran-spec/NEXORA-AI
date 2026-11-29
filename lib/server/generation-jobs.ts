@@ -73,3 +73,83 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
     return { allowed: false, used: 0, limit: fallback.free, plan: "free", reason: "database" };
   }
 }
+
+type ReservationArgs = {
+  url: string;
+  ownerId: string;
+  serviceType: string;
+  prompt: string;
+  dailyLimit: number;
+  requestId: string;
+};
+
+type ReservationResult =
+  | { ok: true; jobId: string; used: number; limit: number }
+  | { ok: false; reason: "limit" | "database"; used: number; limit: number };
+
+type ReservationRpcResult = {
+  allowed?: boolean;
+  job_id?: string | null;
+  used?: number;
+  daily_limit?: number;
+};
+
+function serviceRoleHeaders() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return key ? { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" } : null;
+}
+
+async function findReservedJob(args: ReservationArgs, headers: Record<string, string>): Promise<string | null> {
+  try {
+    const query = new URLSearchParams({
+      owner_id: "eq." + args.ownerId,
+      request_id: "eq." + args.requestId,
+      select: "id",
+      limit: "1"
+    });
+    const response = await fetch(args.url + "/rest/v1/generation_jobs?" + query.toString(), {
+      headers, cache: "no-store", signal: AbortSignal.timeout(5000)
+    });
+    if (!response.ok) return null;
+    const rows = await response.json() as Array<{ id?: string }>;
+    return typeof rows?.[0]?.id === "string" ? rows[0].id : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function reserveGenerationJob(args: ReservationArgs): Promise<ReservationResult> {
+  const headers = serviceRoleHeaders();
+  if (!headers || !args.url) return { ok: false, reason: "database", used: 0, limit: args.dailyLimit };
+
+  try {
+    const response = await fetch(args.url + "/rest/v1/rpc/nexora_reserve_generation_job", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        p_owner_id: args.ownerId,
+        p_service_type: args.serviceType,
+        p_prompt: args.prompt,
+        p_daily_limit: args.dailyLimit,
+        p_request_id: args.requestId
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) return { ok: false, reason: "database", used: 0, limit: args.dailyLimit };
+
+    const result = await response.json() as ReservationRpcResult;
+    const used = Number(result.used ?? 0);
+    const limit = Number(result.daily_limit ?? args.dailyLimit);
+    if (result.allowed === true && typeof result.job_id === "string") {
+      return { ok: true, jobId: result.job_id, used, limit };
+    }
+    if (result.allowed === false) return { ok: false, reason: "limit", used, limit };
+    return { ok: false, reason: "database", used, limit };
+  } catch {
+    // The database may have committed before the HTTP timeout; recover by request UUID.
+    const jobId = await findReservedJob(args, headers);
+    if (jobId) return { ok: true, jobId, used: 0, limit: args.dailyLimit };
+    return { ok: false, reason: "database", used: 0, limit: args.dailyLimit };
+  }
+}
