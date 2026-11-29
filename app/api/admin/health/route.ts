@@ -60,6 +60,53 @@ async function probe(
   }
 }
 
+async function probeQuotaRpc(base: string, headers: Record<string, string>): Promise<HealthCheck> {
+  const started = Date.now();
+  try {
+    const response = await fetch(base + "/rest/v1/rpc/nexora_reserve_generation_job", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        p_owner_id: null,
+        p_service_type: "",
+        p_prompt: "",
+        p_daily_limit: -1,
+        p_request_id: null
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000)
+    });
+    const body = await response.text().catch(() => "");
+    const latencyMs = Date.now() - started;
+    if (response.status === 400 && body.includes("Invalid generation reservation arguments")) {
+      return { id: "generation-quota-rpc", label: "حجز حد التوليد الذري", ok: true, detail: "الدالة موجودة وقابلة للاستدعاء بمفتاح الخادم؛ رُفضت مدخلات الاختبار غير الصالحة كما هو متوقع.", latencyMs };
+    }
+    if (response.status === 404 || body.includes("PGRST202") || body.includes("Could not find the function")) {
+      return { id: "generation-quota-rpc", label: "حجز حد التوليد الذري", ok: false, detail: "دالة الحجز غير موجودة أو لم تُحدّث واجهة PostgREST بعد.", latencyMs };
+    }
+    return { id: "generation-quota-rpc", label: "حجز حد التوليد الذري", ok: false, detail: "لم يرجع اختبار الدالة النتيجة المتوقعة؛ راجع ترحيل قاعدة البيانات والصلاحيات.", latencyMs };
+  } catch {
+    return { id: "generation-quota-rpc", label: "حجز حد التوليد الذري", ok: false, detail: "تعذر الاتصال بدالة حجز حد التوليد.", latencyMs: Date.now() - started };
+  }
+}
+
+async function probeQuotaColumn(base: string, headers: Record<string, string>): Promise<HealthCheck> {
+  const started = Date.now();
+  try {
+    const response = await fetch(base + "/rest/v1/generation_jobs?select=id,request_id&limit=0", {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000)
+    });
+    const latencyMs = Date.now() - started;
+    return response.ok
+      ? { id: "generation-request-id", label: "معرّف منع تكرار التوليد", ok: true, detail: "عمود request_id متاح في جدول مهام التوليد.", latencyMs }
+      : { id: "generation-request-id", label: "معرّف منع تكرار التوليد", ok: false, detail: response.status === 400 ? "عمود request_id غير موجود؛ يلزم تطبيق ترحيل حجز الحد الذري." : "تعذر التحقق من عمود request_id.", latencyMs };
+  } catch {
+    return { id: "generation-request-id", label: "معرّف منع تكرار التوليد", ok: false, detail: "تعذر الاتصال بجدول مهام التوليد.", latencyMs: Date.now() - started };
+  }
+}
+
 export async function POST(request: Request) {
   const auth = await authenticateAdmin(request);
   if ("error" in auth) return Response.json({ error: auth.error }, { status: auth.status });
@@ -79,6 +126,8 @@ export async function POST(request: Request) {
     probe("credit-transactions", "سجل حركات النقاط", base + "/rest/v1/credit_transactions?select=id&limit=1", headers, "تعذر الاتصال بجدول credit_transactions."),
     probe("payment-invoices", "فواتير الدفع", base + "/rest/v1/payment_invoices?select=id&limit=1", headers, "تعذر الاتصال بجدول payment_invoices."),
     probe("plan-limits", "حدود الخطط", base + "/rest/v1/plan_limits?select=plan&limit=1", headers, "تعذر الاتصال بجدول plan_limits."),
+    probeQuotaColumn(base, headers),
+    probeQuotaRpc(base, headers),
     probe("storage", "التخزين السحابي", base + "/storage/v1/bucket", headers, "تعذر الاتصال بخدمة التخزين.")
   ]);
 
