@@ -57,6 +57,26 @@ export async function POST(request: Request) {
     let requestId = "";
     let model = "";
     let resolution = "model-default";
+    let creditsCharged = false;
+    const reserveVideoCredits = async () => {
+      const charge = await chargeCredits({
+        url: auth.url, ownerId: auth.user.id, email: auth.user.email,
+        amount: creditAmount, description: "إنشاء فيديو", idempotencyKey: jobId,
+        metadata: { provider, model, resolution, jobId }
+      });
+      if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
+      creditsCharged = true;
+      return null;
+    };
+    const refundRejectedVideo = async () => {
+      if (!creditsCharged) return true;
+      const refund = await refundCredits({
+        url: auth.url, ownerId: auth.user.id, email: auth.user.email,
+        amount: creditAmount, description: "إعادة نقاط طلب فيديو رفضه المزود",
+        idempotencyKey: jobId, metadata: { provider, model, resolution, jobId }
+      });
+      return refund.ok;
+    };
 
     if (provider === "kling") {
       const key = process.env.KLING_API_KEY;
@@ -65,6 +85,8 @@ export async function POST(request: Request) {
       if (body.resolution === "2K") return Response.json({ error: "Kling 4.0 عبر هذا المسار يدعم 720p و1080p و4K، وليس 2K مستقلاً. اختر إحدى الدقات المدعومة." }, { status: 400 });
       const klingResolution = body.resolution === "4K" ? "4k" : body.resolution === "1080p" ? "1080p" : "720p";
       resolution = klingResolution === "4k" ? "4K" : klingResolution;
+      const reserveError = await reserveVideoCredits();
+      if (reserveError) return reserveError;
       const submitted = await fetch("https://api-singapore.klingai.com/text-to-video/kling-4.0", {
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
@@ -73,7 +95,11 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(50000)
       });
       const data = await submitted.json();
-      if (!submitted.ok || !data.data?.id) return Response.json({ error: "تعذر إرسال الفيديو إلى Kling. تحقق من المفتاح والرصيد وصلاحية Kling 4.0." }, { status: 502 });
+      if (!submitted.ok || !data.data?.id) {
+        const refunded = await refundRejectedVideo();
+        if (!refunded) return Response.json({ error: "رفض مزود الفيديو الطلب وتعذرت إعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+        return Response.json({ error: "تعذر إرسال الفيديو إلى Kling. تحقق من المفتاح والرصيد وصلاحية Kling 4.0. أُعيدت نقاطك." }, { status: 502 });
+      }
       requestId = String(data.data.id);
     } else if (provider === "runway") {
       const key = process.env.RUNWAY_API_KEY;
@@ -83,6 +109,8 @@ export async function POST(request: Request) {
       if ((body.resolution === "4K" || body.resolution === "1080p") && model !== "seedance2_5") return Response.json({ error: "دقتا 1080p و4K في تكامل NEXORA الحالي تتطلبان نموذج Seedance 2.5. اختره أو استخدم محركاً آخر." }, { status: 400 });
       resolution = body.resolution === "4K" ? "4K" : body.resolution === "1080p" ? "1080p" : "720p";
       const runwayRatio = resolution === "4K" ? "3840:2160" : resolution === "1080p" ? "1920:1080" : "1280:720";
+      const reserveError = await reserveVideoCredits();
+      if (reserveError) return reserveError;
       const submitted = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "X-Runway-Version": "2024-11-06" },
@@ -91,7 +119,11 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(50000)
       });
       const data = await submitted.json();
-      if (!submitted.ok || !data.id) return Response.json({ error: "تعذر إرسال الفيديو إلى Runway. تحقق من المفتاح والنموذج والرصيد." }, { status: 502 });
+      if (!submitted.ok || !data.id) {
+        const refunded = await refundRejectedVideo();
+        if (!refunded) return Response.json({ error: "رفض مزود الفيديو الطلب وتعذرت إعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+        return Response.json({ error: "تعذر إرسال الفيديو إلى Runway. تحقق من المفتاح والنموذج والرصيد. أُعيدت نقاطك." }, { status: 502 });
+      }
       requestId = data.id;
     } else if (provider === "luma") {
       const key = process.env.LUMA_API_KEY;
@@ -99,6 +131,8 @@ export async function POST(request: Request) {
       if (!key || !model.trim()) return Response.json({ error: "Luma يحتاج LUMA_API_KEY ونموذج ray-2 أو ray-flash-2." }, { status: 503 });
       if (body.resolution === "2K" || body.resolution === "4K") return Response.json({ error: "محرك Luma عبر هذا التكامل يوفّر حتى 1080p فقط. اختر 1080p أو محركاً آخر يدعم 4K." }, { status: 400 });
       resolution = "1080p";
+      const reserveError = await reserveVideoCredits();
+      if (reserveError) return reserveError;
       const submitted = await fetch("https://api.lumalabs.ai/dream-machine/v1/generations/video", {
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" },
@@ -107,7 +141,11 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(50000)
       });
       const data = await submitted.json();
-      if (!submitted.ok || !data.id) return Response.json({ error: "تعذر إرسال الفيديو إلى Luma. تحقق من المفتاح والنموذج والرصيد." }, { status: 502 });
+      if (!submitted.ok || !data.id) {
+        const refunded = await refundRejectedVideo();
+        if (!refunded) return Response.json({ error: "رفض مزود الفيديو الطلب وتعذرت إعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+        return Response.json({ error: "تعذر إرسال الفيديو إلى Luma. تحقق من المفتاح والنموذج والرصيد. أُعيدت نقاطك." }, { status: 502 });
+      }
       model = data.version || model;
       requestId = data.id;
     } else if (provider === "google") {
@@ -117,6 +155,8 @@ export async function POST(request: Request) {
       const googleResolution = body.resolution === "4K" ? "4k" : body.resolution === "1080p" ? "1080p" : body.resolution === "720p" ? "720p" : "";
       if (!googleResolution) return Response.json({ error: "Gemini Omni لا يوفّر 2K أصلياً. اختر 720p أو 1080p أو 4K." }, { status: 400 });
       resolution = googleResolution === "4k" ? "4K" : googleResolution;
+      const reserveError = await reserveVideoCredits();
+      if (reserveError) return reserveError;
       const submitted = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
         headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
@@ -125,7 +165,11 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(50000)
       });
       const data = await submitted.json();
-      if (!submitted.ok || !data.id) return Response.json({ error: "تعذر إرسال الفيديو إلى Gemini Omni. تحقق من المفتاح وإتاحة النموذج المدفوعة." }, { status: 502 });
+      if (!submitted.ok || !data.id) {
+        const refunded = await refundRejectedVideo();
+        if (!refunded) return Response.json({ error: "رفض مزود الفيديو الطلب وتعذرت إعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+        return Response.json({ error: "تعذر إرسال الفيديو إلى Gemini Omni. تحقق من المفتاح وإتاحة النموذج المدفوعة. أُعيدت نقاطك." }, { status: 502 });
+      }
       requestId = data.id;
     } else {
       const key = process.env.FAL_KEY;
@@ -140,6 +184,8 @@ export async function POST(request: Request) {
       try { defaultParams = JSON.parse(process.env.FAL_VIDEO_DEFAULT_PARAMS || "{}"); } catch { return Response.json({ error: "FAL_VIDEO_DEFAULT_PARAMS يجب أن يكون JSON صالحاً." }, { status: 500 }); }
       if (!defaultParams || Array.isArray(defaultParams) || typeof defaultParams !== "object") return Response.json({ error: "FAL_VIDEO_DEFAULT_PARAMS يجب أن يكون كائناً JSON." }, { status: 500 });
       if (!/^[a-zA-Z0-9_]+$/.test(resolutionField) || !/^[a-zA-Z0-9_]+$/.test(durationField)) return Response.json({ error: "أسماء حقول الدقة والمدة في إعدادات fal غير صالحة." }, { status: 500 });
+      const reserveError = await reserveVideoCredits();
+      if (reserveError) return reserveError;
       const submitted = await fetch("https://queue.fal.run/" + model, {
         method: "POST",
         headers: { Authorization: "Key " + key, "Content-Type": "application/json" },
@@ -148,7 +194,11 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(50000)
       });
       const data = await submitted.json();
-      if (!submitted.ok || !data.request_id) return Response.json({ error: "تعذر إرسال مهمة الفيديو إلى fal. تحقق من نقطة النهاية ومفتاح الحساب." }, { status: 502 });
+      if (!submitted.ok || !data.request_id) {
+        const refunded = await refundRejectedVideo();
+        if (!refunded) return Response.json({ error: "رفض مزود الفيديو الطلب وتعذرت إعادة النقاط تلقائياً. تواصل مع الدعم." }, { status: 503 });
+        return Response.json({ error: "تعذر إرسال مهمة الفيديو إلى fal. تحقق من نقطة النهاية ومفتاح الحساب. أُعيدت نقاطك." }, { status: 502 });
+      }
       requestId = data.request_id;
     }
 
@@ -159,12 +209,7 @@ export async function POST(request: Request) {
         result: { provider, model, request_id: requestId, resolution }
       })
     });
-    if (!saved.ok) return Response.json({ error: "تم إرسال المهمة لكن تعذر تسجيلها في حسابك. راجع إعدادات قاعدة البيانات." }, { status: 500 });
-    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء فيديو", idempotencyKey: jobId, metadata: { provider, model, resolution, jobId } });
-    if (!charge.ok) {
-      await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider, model, request_id: requestId, resolution, provider_error: charge.error } }) });
-      return Response.json({ error: charge.error }, { status: charge.status });
-    }
+    if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة لكن تعذر حفظ سجلها. لم تُخصم النقاط تلقائياً؛ يرجى التواصل مع الدعم مع معرّف الطلب: " + requestId }, { status: 500 });
     await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider, model, request_id: requestId, resolution, credit_amount: creditAmount, credit_charge_id: jobId } }) });
     return Response.json({ jobId, requestId, provider, status: "IN_QUEUE", resolution });
   } catch {
