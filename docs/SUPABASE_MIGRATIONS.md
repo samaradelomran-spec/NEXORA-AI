@@ -15,6 +15,7 @@ Run these migrations in filename order against the intended Supabase project. Do
 9. `20261129_payment_invoice_unique_amount.sql`
 10. `20261129_generation_quota_reservation.sql`
 11. `20261129_rls_auth_initplan_optimization.sql`
+12. `20261129_generation_request_idempotency.sql`
 
 Paste each complete file into Supabase Dashboard → SQL Editor → New query and run it once, in order. The functions use `SECURITY DEFINER`, a fixed `search_path`, and grant execution only to `service_role`; never expose the service-role key in browser code.
 
@@ -38,7 +39,7 @@ All eight values should be `true`. Also confirm that RLS is enabled on `credit_a
 
 ## Generation quota regression test
 
-Run `supabase/tests/generation_quota_reservation.sql` against a development database after applying the final migration. It creates a temporary auth user and generation jobs inside a transaction, verifies idempotency and quota behavior, then rolls everything back.
+Run `supabase/tests/generation_quota_reservation.sql` against a development database after applying the final migration. It creates a temporary auth user and generation jobs inside a transaction, verifies quota limits, duplicate request replay, prompt-mismatch rejection, and cached completed results, then rolls everything back.
 
 ## Important
 
