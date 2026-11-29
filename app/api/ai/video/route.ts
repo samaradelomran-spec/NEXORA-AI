@@ -206,11 +206,10 @@ export async function POST(request: Request) {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         id: jobId, owner_id: auth.user.id, service_type: "video", prompt, status: "queued",
-        result: { provider, model, request_id: requestId, resolution }
+        result: { provider, model, request_id: requestId, resolution, credit_amount: creditAmount, credit_charge_id: jobId }
       })
     });
     if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة وتعذر حفظ سجلها رغم خصم النقاط. يرجى التواصل مع الدعم مع معرّف الطلب: " + requestId }, { status: 500 });
-    await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ result: { provider, model, request_id: requestId, resolution, credit_amount: creditAmount, credit_charge_id: jobId } }) });
     return Response.json({ jobId, requestId, provider, status: "IN_QUEUE", resolution });
   } catch {
     return Response.json({ error: "حدث خطأ أثناء إرسال مهمة الفيديو." }, { status: 500 });
