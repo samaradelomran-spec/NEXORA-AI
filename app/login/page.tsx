@@ -5,10 +5,10 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
+import { useNexoraLocale } from "../../lib/use-nexora-locale";
 
 type OAuthProvider = "google" | "azure" | "apple";
 
-type Locale = "en" | "ar" | "fr" | "es" | "de";
 const copy = {
   en: {back:"Back to NEXORA",welcome:"Welcome back.",begin:"Start your journey.",loginSub:"Sign in and continue where you left off.",signupSub:"Create your NEXORA account and bring your ideas to life.",google:"Continue with Google",microsoft:"Continue with Microsoft",apple:"Continue with Apple",or:"Or continue with email",signIn:"Sign in",signUp:"Create account",name:"Name",yourName:"Your name",email:"Email address",password:"Password",passwordHint:"At least 6 characters",forgot:"Forgot password?",wait:"Please wait...",returning:"Sign in",create:"Create account",security:"Never share your password or recovery codes.",configured:"Supabase connection settings detected.",notConfigured:"Account interface is ready; Supabase and identity providers still need configuration.",noSupabase:"Sign-in is unavailable: configure Supabase first.",dbMissing:"Database connection is not configured. Add your Supabase URL and public key to environment variables.",sent:"Account request submitted. Check your email to confirm if email confirmation is enabled.",unexpected:"Something went wrong. Please try again.",emailFirst:"Enter your email address first.",resetSent:"If the email is registered, a password reset message will be sent.",resetError:"Could not send the recovery email. Please try again.",providerError:"Could not start sign-in with this provider. Check its configuration and try again."},
   ar: {back:"العودة إلى NEXORA",welcome:"مرحباً بعودتك.",begin:"ابدأ رحلتك.",loginSub:"سجّل الدخول وتابع أعمالك من حيث توقفت.",signupSub:"أنشئ حساب NEXORA وابدأ ببناء أفكارك.",google:"المتابعة باستخدام Google",microsoft:"المتابعة باستخدام Microsoft",apple:"المتابعة باستخدام Apple",or:"أو باستخدام البريد الإلكتروني",signIn:"تسجيل الدخول",signUp:"إنشاء حساب",name:"الاسم",yourName:"اسمك",email:"البريد الإلكتروني",password:"كلمة المرور",passwordHint:"6 أحرف على الأقل",forgot:"نسيت كلمة المرور؟",wait:"يرجى الانتظار...",returning:"تسجيل الدخول",create:"إنشاء الحساب",security:"لا تشارك كلمة المرور أو مفاتيح الاسترداد مع أي شخص.",configured:"تم العثور على إعداد اتصال Supabase.",notConfigured:"واجهة الحساب جاهزة، وينتظر تفعيل اتصال Supabase ومزوّدي الدخول.",noSupabase:"تسجيل الدخول غير متاح بعد: يجب إعداد Supabase أولاً.",dbMissing:"الاتصال بقاعدة البيانات غير مُعد بعد. أضف رابط Supabase والمفتاح العام في متغيرات البيئة.",sent:"تم إرسال طلب إنشاء الحساب. افحص بريدك لتأكيده إذا كان تأكيد البريد مفعّلاً.",unexpected:"حدث خطأ غير متوقع. حاول مرة أخرى.",emailFirst:"اكتب بريدك الإلكتروني أولاً.",resetSent:"إذا كان البريد مسجلاً، ستصلك رسالة لإعادة تعيين كلمة المرور.",resetError:"تعذر إرسال رسالة الاسترداد. حاول مرة أخرى.",providerError:"تعذر بدء تسجيل الدخول عبر هذا المزود. تحقق من إعداداته وحاول مجدداً."},
@@ -19,9 +19,8 @@ const copy = {
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [locale, setLocale] = useState<Locale>("en");
+  const { locale, setLocale, isRtl: rtl } = useNexoraLocale();
   const t = copy[locale];
-  const rtl = locale === "ar";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -90,7 +89,7 @@ export default function LoginPage() {
       <section className="auth-card nx-auth-card">
         <Link href="/" className="auth-back"><ArrowRight size={17} /> {t.back}</Link>
         <div className="nx-auth-logo"><span className="nx-auth-orb nx-auth-planet" aria-hidden="true" /><b>NEXORA <i>AI</i></b></div>
-        <div className="nx-auth-language"><label htmlFor="auth-locale">Language</label><select id="auth-locale" value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></div><p className="auth-kicker">YOUR CREATIVE SPACE</p>
+        <div className="nx-auth-language"><label htmlFor="auth-locale">Language</label><select id="auth-locale" value={locale} onChange={e=>setLocale(e.target.value as "en" | "ar" | "fr" | "es" | "de")}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></div><p className="auth-kicker">YOUR CREATIVE SPACE</p>
         <h1>{mode === "login" ? t.welcome : t.begin}</h1>
         <p className="auth-subtitle">{mode === "login" ? t.loginSub : t.signupSub}</p>
 
