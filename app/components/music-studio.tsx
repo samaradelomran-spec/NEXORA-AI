@@ -57,7 +57,7 @@ export default function MusicStudio() {
         if (!response.ok) throw new Error(data.error || "تعذر فحص الموسيقى.");
         setStatus(data.status);
         if (data.status === "COMPLETED" && data.audioUrl) {
-          let playableUrl = data.audioUrl as string;
+          const playableUrl = data.audioUrl as string;
           setAudioUrl(playableUrl); setBusy(false); setNotice(kind === "music" ? "اكتمل إنشاء المقطع الموسيقي." : "اكتمل إنشاء المؤثر الصوتي."); return;
         }
         if (data.status === "FAILED") { setBusy(false); setNotice(data.error || "فشل إنشاء الموسيقى."); return; }
@@ -68,7 +68,7 @@ export default function MusicStudio() {
     };
     timer = setTimeout(poll, 4000);
     return () => { active = false; clearTimeout(timer); };
-  }, [jobId, audioUrl, status]);
+  }, [jobId, audioUrl, status, kind]);
 
   return <section className="music-studio-panel">
     <div className="image-studio-head"><div><span className="section-kicker">توليد الموسيقى</span><h3>استوديو الموسيقى والمؤثرات</h3><p>أنشئ موسيقى خلفية أو مقطعاً صوتياً حسب وصفك.</p></div><span><Music2 size={22} /></span></div>
