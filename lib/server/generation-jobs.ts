@@ -24,7 +24,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
       const identity = await identityResponse.json() as { email?: string };
       const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
       if (identity.email && admins.includes(identity.email.toLowerCase())) {
-        return { allowed: true, used: 0, limit: Number.MAX_SAFE_INTEGER, plan: "pro" };
+        return { allowed: true, used: 0, limit: 2_147_483_647, plan: "pro" };
       }
     }
     const subscriptionResponse = await fetch(
