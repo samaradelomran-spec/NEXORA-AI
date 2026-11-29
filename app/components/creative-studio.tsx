@@ -42,7 +42,7 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
   const t = copy[locale];
   const localized = locale === "ar" ? null : localizedSettings[locale as "en" | "fr" | "es" | "de"][studio];
   const settings = localized || studioSettings[studio];
-  const item = { ...config[studio], ...(t[studio] as Partial<typeof config[Studio]>) };
+  const item = { ...config[studio], ...(t[studio] as Partial<(typeof config)[Studio]>) };
   const Icon = item.icon;
   const [prompt, setPrompt] = useState("");
   const [settingOne, setSettingOne] = useState(settings.firstOptions[0]);
@@ -55,7 +55,7 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
   const [saved, setSaved] = useState(false);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
 
-  useEffect(() => { setSettingOne(settings.firstOptions[0]); setSettingTwo(settings.secondOptions[0]); setPendingRequestId(null); }, [locale, studio]);
+  useEffect(() => { setSettingOne(settings.firstOptions[0]); setSettingTwo(settings.secondOptions[0]); setPendingRequestId(null); }, [locale, studio, settings.firstOptions, settings.secondOptions]);
 
   async function generate() {
     if (!prompt.trim() || busy) return;
