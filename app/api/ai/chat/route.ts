@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { checkDailyGenerationLimit } from "../../../../lib/server/generation-jobs";
+import { checkDailyGenerationLimit, reserveGenerationJob } from "../../../../lib/server/generation-jobs";
 import { ensureCreditBalance, chargeCredits, refundCredits, studioCreditCost } from "../../../../lib/server/credits";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -19,22 +19,6 @@ async function getAuthenticatedUser(request: Request) {
   if (!response.ok) return null;
   const user = await response.json() as { id: string; email?: string };
   return { ...user, token, url, anon };
-}
-
-async function createGenerationJob(user: { id: string; token: string; url: string; anon: string }, serviceType: string, prompt: string): Promise<string | null> {
-  try {
-    const response = await fetch(user.url + "/rest/v1/generation_jobs", {
-      method: "POST",
-      headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify({ owner_id: user.id, service_type: serviceType, prompt, status: "processing", result: {} }),
-      cache: "no-store", signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) return null;
-    const rows = await response.json() as Array<{ id?: string }>;
-    return typeof rows?.[0]?.id === "string" ? rows[0].id : null;
-  } catch {
-    return null;
-  }
 }
 
 async function updateGenerationJob(user: { id: string; token: string; url: string; anon: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}) {
@@ -106,8 +90,21 @@ export async function POST(request: Request) {
     if (!reserved.ok) return json({ error: reserved.error }, reserved.status);
     reservation = { url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
 
-    generationJobId = await createGenerationJob(user, studio, safeMessages[safeMessages.length - 1].content);
-    if (!generationJobId) return json({ error: "تعذر تسجيل عملية التوليد. لم يبدأ المحرك، وستتم إعادة النقاط تلقائياً." }, 503);
+    const jobReservation = await reserveGenerationJob({
+      url: user.url,
+      ownerId: user.id,
+      serviceType: studio,
+      prompt: safeMessages[safeMessages.length - 1].content,
+      dailyLimit: usage.limit,
+      requestId: operationId
+    });
+    if (!jobReservation.ok) {
+      const message = jobReservation.reason === "limit"
+        ? "وصلت إلى حدك اليومي (" + jobReservation.limit + " عملية). جرّب غداً أو انتقل إلى Pro."
+        : "تعذر تسجيل عملية التوليد. لم يبدأ المحرك، وستتم إعادة النقاط تلقائياً.";
+      return json({ error: message }, jobReservation.reason === "limit" ? 429 : 503);
+    }
+    generationJobId = jobReservation.jobId;
 
     const studioInstructions: Record<string, string> = {
       coding: "أنت مهندس برمجيات خبير في NEXORA AI. اكتب كوداً عملياً واضحاً، اقترح بنية ملفات، نفّذ الحل خطوة بخطوة، أضف اختبارات وأوامر تشغيل، واذكر أي افتراضات. لا تدّع تشغيل الكود أو نشره ما لم يحدث فعلياً.",
