@@ -5,9 +5,13 @@ async function authenticate(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
-  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000) });
-  if (!response.ok) return null;
-  return await response.json() as { id: string; email?: string };
+  try {
+    const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    return await response.json() as { id: string; email?: string };
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request: Request) {
