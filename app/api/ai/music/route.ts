@@ -28,6 +28,8 @@ export async function POST(request: Request) {
   if (!auth) return Response.json({ error: "سجّل الدخول أولاً لإنشاء الموسيقى." }, { status: 401 });
   const key = process.env.RUNWAY_API_KEY;
   if (!key) return Response.json({ error: "إنشاء الموسيقى يحتاج RUNWAY_API_KEY في إعدادات الخادم." }, { status: 503 });
+  let reservation: { jobId: string; amount: number; model: string; kind: string } | null = null;
+  let providerAccepted = false;
 
   try {
     const body = await request.json() as { prompt?: string; duration?: number; instrumental?: boolean; kind?: string };
@@ -49,6 +51,7 @@ export async function POST(request: Request) {
     const jobId = randomUUID();
     const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: kind === "sfx" ? "إنشاء مؤثر صوتي" : "إنشاء موسيقى", idempotencyKey: jobId, metadata: { provider: "runway", model, kind, jobId } });
     if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
+    reservation = { jobId, amount: creditAmount, model, kind };
     const initial = await jobsRest(auth.url, auth.token, auth.anon, "", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: kind === "sfx" ? "sound_effect" : "music", prompt, status: "submitting", result: { provider: "runway", model, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
@@ -71,14 +74,29 @@ export async function POST(request: Request) {
       await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider: "runway", model, kind, provider_error: "رفض Runway المهمة.", credit_amount: creditAmount, credit_charge_id: jobId, credit_refunded: true } }) });
       return Response.json({ error: "تعذر إرسال الصوت إلى Runway. أُعيدت نقاطك." }, { status: 502 });
     }
+    providerAccepted = true;
     const saved = await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ status: "queued", result: { provider: "runway", model, request_id: data.id, duration, kind, credit_amount: creditAmount, credit_charge_id: jobId } })
     });
     if (!saved.ok) return Response.json({ error: "قَبِل Runway مهمة الموسيقى وتعذر تحديث سجلها. لم تُعد النقاط لأن المهمة قد تعمل بالفعل. معرّف مهمة المزود: " + data.id }, { status: 500 });
+    reservation = null;
     return Response.json({ jobId, status: "PENDING" });
   } catch {
-    return Response.json({ error: "حدث خطأ أثناء إرسال مهمة الموسيقى." }, { status: 500 });
+    if (reservation && !providerAccepted) {
+      const refund = await refundCredits({
+        url: auth.url, ownerId: auth.user.id, email: auth.user.email,
+        amount: reservation.amount, description: "استرداد نقاط مهمة موسيقية تعذر إرسالها",
+        idempotencyKey: reservation.jobId,
+        metadata: { provider: "runway", model: reservation.model, kind: reservation.kind, jobId: reservation.jobId }
+      }).catch(() => ({ ok: false as const, error: "تعذر تأكيد استرداد النقاط." }));
+      await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + reservation.jobId + "&owner_id=eq." + auth.user.id, {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "failed", result: { provider: "runway", model: reservation.model, kind: reservation.kind, provider_error: "تعذر إكمال إرسال المهمة.", credit_amount: reservation.amount, credit_charge_id: reservation.jobId, credit_refunded: refund.ok } })
+      }).catch(() => undefined);
+      return Response.json({ error: refund.ok ? "تعذر إرسال مهمة الموسيقى، وأُعيدت نقاطك." : "تعذر إرسال المهمة أو تأكيد استرداد النقاط. تواصل مع الدعم." }, { status: 502 });
+    }
+    return Response.json({ error: providerAccepted ? "قبل Runway المهمة، لكن تعذر حفظ حالتها. لم نكرر الخصم؛ تحقق من النشاط لاحقاً." : "حدث خطأ أثناء إرسال مهمة الموسيقى." }, { status: 500 });
   }
 }
 
