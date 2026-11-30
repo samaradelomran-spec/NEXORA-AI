@@ -127,7 +127,8 @@ export async function GET(request: Request) {
       if (rpc.ok) {
         const result = await rpc.json();
         if (result?.settled && !result?.duplicate) settled++;
-        else if (!result?.settled && !result?.duplicate) settlementErrors++;
+        // A 200 response with settled:false is a deliberate business rejection
+        // (for example, a TXID already used elsewhere), not a failed RPC.
       } else {
         settlementErrors++;
       }
