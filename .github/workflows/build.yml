@@ -25,5 +25,7 @@ jobs:
         run: npm run lint
       - name: TypeScript verification
         run: npm run typecheck
+      - name: Five-language regression tests
+        run: npm run test:locales
       - name: Build Next.js app
         run: npm run build
