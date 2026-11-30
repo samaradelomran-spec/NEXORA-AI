@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { LocaleDocumentSync } from "./components/locale-document-sync";
 
 export const metadata: Metadata = {
   title: "NEXORA AI — Create Without Limits",
@@ -8,8 +9,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" dir="ltr">
-      <body>{children}</body>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      <body>
+        <LocaleDocumentSync />
+        {children}
+      </body>
     </html>
   );
 }
