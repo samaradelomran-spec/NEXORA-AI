@@ -106,28 +106,31 @@ async function signedVideoUrl(auth: { url: string }, path: string) {
 export async function POST(request: Request) {
   const auth = await getUser(request);
   if (!auth) return Response.json({ error: "سجّل الدخول أولاً لإنشاء الفيديو." }, { status: 401 });
+  let provider = "fal";
+  let creditAmount = 0;
+  let jobId = "";
+  let requestId = "";
+  let model = "";
+  let resolution = "model-default";
+  let creditsCharged = false;
+  let providerAccepted = false;
 
   try {
     const body = await request.json() as { prompt?: string; resolution?: string; provider?: string; duration?: number; realismBoost?: boolean };
     let prompt = body.prompt?.trim();
     if (!prompt || prompt.length > 12000) return Response.json({ error: "اكتب وصفاً للفيديو لا يتجاوز 12000 حرف." }, { status: 400 });
-    const provider = body.provider === "kling" ? "kling" : body.provider === "runway" ? "runway" : body.provider === "luma" ? "luma" : body.provider === "google" ? "google" : "fal";
+    provider = body.provider === "kling" ? "kling" : body.provider === "runway" ? "runway" : body.provider === "luma" ? "luma" : body.provider === "google" ? "google" : "fal";
     if (provider === "runway" && prompt.length > 1000) return Response.json({ error: "محرك Runway يقبل وصفاً حتى 1000 حرف في هذا المسار. اختصر الوصف أو اختر محركاً آخر." }, { status: 400 });
     const requestedDuration = Number(body.duration);
     const duration = provider === "kling" && Number.isInteger(requestedDuration) && requestedDuration >= 3 && requestedDuration <= 30 ? requestedDuration : [5, 10, 15].includes(requestedDuration) ? requestedDuration : 5;
     const usage = await checkDailyGenerationLimit({ url: auth.url, anon: auth.anon, token: auth.token, ownerId: auth.user.id, serviceType: "video" });
     if (!usage.allowed) return Response.json({ error: usage.reason === "limit" ? "وصلت إلى حدك اليومي (" + usage.limit + " عملية). جرّب غداً أو انتقل إلى Pro." : "تعذر التحقق من حد الاستخدام. حاول بعد قليل." }, { status: usage.reason === "limit" ? 429 : 503 });
-    const creditAmount = CREDIT_COSTS.video;
+    creditAmount = CREDIT_COSTS.video;
     const creditCheck = await ensureCreditBalance({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount });
     if (!creditCheck.ok) return Response.json({ error: creditCheck.error }, { status: creditCheck.status });
     if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية السينمائية متاح لخطة Pro." }, { status: 403 });
     if (body.realismBoost) prompt += "\n\nCinematic realism enhancement: photorealistic materials and lighting, physically plausible motion, natural lens behavior, nuanced textures, coherent shadows and reflections, realistic depth of field, subtle filmic color grading. Preserve the scene, characters, action and composition requested by the user; avoid plastic skin, oversharpening and synthetic artifacts.";
-    const jobId = randomUUID();
-    let requestId = "";
-    let model = "";
-    let resolution = "model-default";
-    let creditsCharged = false;
-    let providerAccepted = false;
+    jobId = randomUUID();
     const reserveVideoCredits = async () => {
       const charge = await chargeCredits({
         url: auth.url, ownerId: auth.user.id, email: auth.user.email,
@@ -307,12 +310,20 @@ export async function POST(request: Request) {
     return Response.json({ jobId, requestId, provider, status: "IN_QUEUE", resolution });
   } catch {
     if (creditsCharged && !providerAccepted) {
-      const refunded = await refundRejectedVideo().catch(() => false);
+      const refund = await refundCredits({
+        url: auth.url, ownerId: auth.user.id, email: auth.user.email,
+        amount: creditAmount, description: "إعادة نقاط مهمة فيديو تعذر إرسالها",
+        idempotencyKey: jobId, metadata: { provider, model, resolution, jobId }
+      }).catch(() => ({ ok: false as const, error: "تعذر تأكيد استرداد النقاط." }));
+      await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "failed", result: { provider, model, resolution, provider_error: "تعذر إكمال إرسال المهمة.", credit_amount: creditAmount, credit_charge_id: jobId, credit_refunded: refund.ok } })
+      }).catch(() => undefined);
       return Response.json({
-        error: refunded
+        error: refund.ok
           ? "تعذر إرسال مهمة الفيديو بسبب خطأ اتصال، وأُعيدت نقاطك."
           : "تعذر إرسال مهمة الفيديو أو تأكيد استرداد النقاط. تواصل مع الدعم."
-      }, { status: refunded ? 502 : 503 });
+      }, { status: refund.ok ? 502 : 503 });
     }
     return Response.json({ error: providerAccepted ? "قبل مزود الفيديو المهمة، لكن تعذر حفظ حالتها. لم نكرر الخصم؛ تحقق من النشاط لاحقاً." : "حدث خطأ أثناء إرسال مهمة الفيديو." }, { status: 500 });
   }
