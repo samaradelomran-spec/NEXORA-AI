@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "return=representation" };
   try {
     for (let attempt = 0; attempt < 8; attempt++) {
-      const suffix = randomInt(1, 999999);
+      const suffix = randomInt(1, 1000);
       const amount = (Number(pack.usd) + suffix / 1_000_000).toFixed(6);
       const res = await fetch(url + "/rest/v1/payment_invoices", { method: "POST", headers, body: JSON.stringify({
         owner_id: user.id, package_code: body.package, credits: pack.credits, usd_price: pack.usd, usdt_amount: amount
