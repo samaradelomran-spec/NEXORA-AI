@@ -29,3 +29,5 @@ jobs:
         run: npm run test:locales
       - name: Build Next.js app
         run: npm run build
+      - name: Built app HTTP smoke tests
+        run: npm run test:smoke
