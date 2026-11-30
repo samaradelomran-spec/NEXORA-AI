@@ -22,16 +22,16 @@ export async function GET(request: Request) {
   if ("error" in auth) return Response.json({ error: auth.error }, { status: auth.status });
   try {
     const headers = { apikey: auth.key, Authorization: "Bearer " + auth.key };
-    const [paidResponse, payoutsResponse] = await Promise.all([
-      fetch(auth.url + "/rest/v1/payment_invoices?select=usdt_amount&status=eq.paid", { headers, cache: "no-store", signal: AbortSignal.timeout(12000) }),
+    const [summaryResponse, payoutsResponse] = await Promise.all([
+      fetch(auth.url + "/rest/v1/rpc/nexora_owner_earnings_summary", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}", cache: "no-store", signal: AbortSignal.timeout(12000) }),
       fetch(auth.url + "/rest/v1/owner_payout_requests?select=id,amount_usdt,payout_address,status,txid,note,created_at,paid_at&order=created_at.desc&limit=100", { headers, cache: "no-store", signal: AbortSignal.timeout(12000) })
     ]);
-    if (!paidResponse.ok || !payoutsResponse.ok) return Response.json({ error: "تعذر تحميل دفتر الأرباح. تحقق من تطبيق migration الخاصة بالسحوبات." }, { status: 503 });
-    const invoices = await paidResponse.json() as { usdt_amount: string | number }[];
-    const payouts = await payoutsResponse.json() as { amount_usdt: string | number; status: string }[];
-    const gross = invoices.reduce((sum, row) => sum + Number(row.usdt_amount), 0);
-    const reserved = payouts.filter((row) => ["requested","approved","paid"].includes(row.status)).reduce((sum,row)=>sum+Number(row.amount_usdt),0);
-    const paidOut = payouts.filter((row)=>row.status==="paid").reduce((sum,row)=>sum+Number(row.amount_usdt),0);
+    if (!summaryResponse.ok || !payoutsResponse.ok) return Response.json({ error: "تعذر تحميل دفتر الأرباح. تحقق من تطبيق migrations الخاصة بالسحوبات." }, { status: 503 });
+    const summary = await summaryResponse.json() as { gross: string|number; reserved: string|number; paid_out: string|number };
+    const payouts = await payoutsResponse.json();
+    const gross = Number(summary.gross || 0);
+    const reserved = Number(summary.reserved || 0);
+    const paidOut = Number(summary.paid_out || 0);
     return Response.json({ totals: { gross, reserved, paidOut, available: Math.max(0,gross-reserved) }, payouts }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "حدث خطأ أثناء تحميل الأرباح." }, { status: 500 }); }
 }
