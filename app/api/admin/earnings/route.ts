@@ -43,7 +43,7 @@ function toUsdtMicros(value: string): bigint | null {
   if (!match) return null;
   return BigInt(match[1]) * 1000000n + BigInt((match[2] || "").padEnd(6, "0") || "0");
 }
-async function verifyConfirmedUsdtPayout(url: string, key: string, txid: string, address: string, amount: string) {
+async function verifyConfirmedUsdtPayout(txid: string, address: string, amount: string) {
   const expected = toUsdtMicros(amount);
   if (expected === null) return false;
   const apiKey = process.env.TRONGRID_API_KEY;
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
         const payout = rows[0];
         if (!payout || !["requested","approved"].includes(payout.status)) return Response.json({ error: "طلب السحب غير موجود أو مغلق." }, { status: 409 });
         let verified = false;
-        try { verified = await verifyConfirmedUsdtPayout(auth.url, auth.key, body.txid, payout.payout_address, String(payout.amount_usdt)); }
+        try { verified = await verifyConfirmedUsdtPayout(body.txid, payout.payout_address, String(payout.amount_usdt)); }
         catch (error) { return Response.json({ error: error instanceof Error ? error.message : "تعذر التحقق من التحويل." }, { status: 503 }); }
         if (!verified) return Response.json({ error: "لم نعثر على تحويل USDT TRC20 مؤكّد يطابق TXID والمحفظة والمبلغ بالكامل. لم نغيّر حالة الطلب." }, { status: 409 });
       }
