@@ -65,7 +65,7 @@ export async function GET() {
     summary: { configured, total: checks.length },
     checks,
     database: supabaseConfigured && serviceConfigured,
-    admin: has("NEXORA_ADMIN_EMAILS") && serviceConfigured,
+    admin: configuredOwners.length === 1 && serviceConfigured,
     payments: { stripe: stripeReady, tron: tronReady },
     providers,
     auth: {
