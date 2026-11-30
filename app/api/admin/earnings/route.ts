@@ -41,7 +41,7 @@ const USDT_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
 function toUsdtMicros(value: string): bigint | null {
   const match = value.match(/^(\d+)(?:\.(\d{1,6}))?$/);
   if (!match) return null;
-  return BigInt(match[1]) * 1000000n + BigInt((match[2] || "").padEnd(6, "0") || "0");
+  return BigInt(match[1]) * BigInt("1000000") + BigInt((match[2] || "").padEnd(6, "0") || "0");
 }
 async function verifyConfirmedUsdtPayout(txid: string, address: string, amount: string) {
   const expected = toUsdtMicros(amount);
