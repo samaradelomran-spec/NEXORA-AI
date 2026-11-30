@@ -30,6 +30,8 @@ try {
     ["workspace route", "/workspace", 200, "GET"],
     ["public system status", "/api/system/status", 200, "GET"],
     ["admin overview rejects anonymous access", "/api/admin/overview", 401, "GET"],
+    ["owner earnings rejects anonymous access", "/api/admin/earnings", 401, "GET"],
+    ["owner withdrawal rejects anonymous access", "/api/admin/earnings", 401, "POST"],
     ["admin health rejects anonymous access", "/api/admin/health", 401, "POST"],
     ["USDT invoice creation rejects anonymous access", "/api/credits/checkout", 401, "POST"],
     ["TRON scanner rejects anonymous access", "/api/payments/tron/scan", 401, "GET"]
