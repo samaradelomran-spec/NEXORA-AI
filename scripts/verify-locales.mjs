@@ -49,3 +49,26 @@ test("login and admin language selectors expose all five choices", () => {
     for (const locale of localeCodes) assert.ok(source.includes('value="' + locale + '"'), path + " missing selector option " + locale);
   }
 });
+
+test("2K and 4K image responses are checked against actual PNG pixel dimensions", () => {
+  const source = read("app/api/ai/image/route.ts");
+  assert.match(source, /readPngDimensions\(image\)/);
+  assert.match(source, /width: 2048, height: 1152/);
+  assert.match(source, /width: 3840, height: 2160/);
+  assert.match(source, /finally\s*\{\s*if \(reservation && !generationSucceeded\)/);
+});
+
+test("AI provider health checks perform two independent connection attempts", () => {
+  const source = read("app/api/admin/health/route.ts");
+  assert.match(source, /attempt < 2/);
+  assert.match(source, /passed === 2/);
+});
+
+test("owner admin overview includes a recent credit transaction ledger", () => {
+  const api = read("app/api/admin/overview/route.ts");
+  const page = read("app/components/admin-page.tsx");
+  assert.match(api, /credit_transactions\?select=id,owner_id,amount,transaction_type,description,created_at/);
+  assert.match(api, /transactions: transactions \|\| \[\]/);
+  assert.match(page, /t\.ledger/);
+  assert.match(page, /visibleUsers/);
+});
