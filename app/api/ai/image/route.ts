@@ -28,6 +28,16 @@ async function recordJob(url: string, token: string, anon: string, ownerId: stri
   } catch { /* Return the image even if optional history logging is unavailable. */ }
 }
 
+function readPngDimensions(base64: string): { width: number; height: number } | null {
+  try {
+    const bytes = Buffer.from(base64, "base64");
+    if (bytes.length < 24 || bytes.toString("hex", 0, 8) !== "89504e470d0a1a0a") return null;
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
   let generationSucceeded = false;
@@ -156,10 +166,21 @@ export async function POST(request: Request) {
     }
 
     if (!image) return Response.json({ error: "لم يرجع المحرك ملف صورة صالحاً." }, { status: 502 });
-    const outputResolution = provider === "stability" ? "model-default" : provider === "openai" && resolution === "1080p" ? "1536x1024" : resolution;
+    const dimensions = readPngDimensions(image);
+    if (resolution === "2K" || resolution === "4K") {
+      const minimum = resolution === "2K" ? { width: 2048, height: 1152 } : { width: 3840, height: 2160 };
+      if (!dimensions || dimensions.width < minimum.width || dimensions.height < minimum.height) {
+        return Response.json({
+          error: "المحرك لم يُرجع ملف PNG بالأبعاد المطلوبة فعلياً. لم يتم اعتماد النتيجة وسيتم استرداد النقاط.",
+          requestedResolution: resolution,
+          actualDimensions: dimensions
+        }, { status: 502 });
+      }
+    }
+    const outputResolution = dimensions ? dimensions.width + "x" + dimensions.height : provider === "stability" ? "model-default" : provider === "openai" && resolution === "1080p" ? "1536x1024" : resolution;
     await recordJob(auth.url, auth.token, auth.anon, auth.user.id, prompt, provider, model, outputResolution);
     generationSucceeded = true;
-    return Response.json({ image, mimeType, resolution: outputResolution, model, provider }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ image, mimeType, resolution: outputResolution, requestedResolution: resolution, width: dimensions?.width ?? null, height: dimensions?.height ?? null, model, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "انتهت مهلة إنشاء الصورة أو حدث خطأ غير متوقع. حاول مرة أخرى." }, { status: 500 });
   } finally {
