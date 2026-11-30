@@ -26,6 +26,8 @@ async function jobsRest(url: string, token: string, anon: string, path: string, 
 export async function POST(request: Request) {
   const auth = await getUser(request);
   if (!auth) return json({ error: "سجّل الدخول أولاً لتفريغ الصوت." }, 401);
+  let reservation: { idempotencyKey: string; amount: number; provider: string; jobId?: string } | null = null;
+  let providerAccepted = false;
   try {
     const form = await request.formData();
     const file = form.get("file");
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
       const operationId = randomUUID();
       const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", idempotencyKey: operationId, metadata: { provider, model: "nova-3" } });
       if (!charge.ok) return json({ error: charge.error }, charge.status);
+      reservation = { idempotencyKey: operationId, amount: creditAmount, provider };
       const response = await fetch("https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true", {
         method: "POST",
         headers: { Authorization: "Token " + key, "Content-Type": file.type || "application/octet-stream" },
@@ -66,6 +69,7 @@ export async function POST(request: Request) {
         if (!refund.ok) return json({ error: refund.error }, refund.status);
         return json({ error: "لم يتم التعرف على كلام واضح. أُعيدت نقاطك." }, 422);
       }
+      reservation = null;
       return json({ status: "COMPLETED", provider, transcript });
     }
 
@@ -84,6 +88,7 @@ export async function POST(request: Request) {
     const jobId = randomUUID();
     const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تفريغ ملف صوتي", idempotencyKey: jobId, metadata: { provider, requestId: "pending", jobId } });
     if (!charge.ok) return json({ error: charge.error }, charge.status);
+    reservation = { idempotencyKey: jobId, amount: creditAmount, provider, jobId };
     const initial = await jobsRest(auth.url, auth.token, auth.anon, "", {
       method: "POST", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id: jobId, owner_id: auth.user.id, service_type: "audio", prompt: "تفريغ صوت: " + file.name.slice(0, 180), status: "submitting", result: { provider, request_id: "pending", credit_amount: creditAmount, credit_charge_id: jobId } })
@@ -106,14 +111,32 @@ export async function POST(request: Request) {
       await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "failed", result: { provider, provider_error: "رفض AssemblyAI المهمة.", credit_amount: creditAmount, credit_charge_id: jobId, credit_refunded: true } }) });
       return json({ error: "تعذر إرسال الملف إلى AssemblyAI. أُعيدت نقاطك." }, 502);
     }
+    providerAccepted = true;
     const saved = await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ status: "queued", result: { provider, request_id: task.id, credit_amount: creditAmount, credit_charge_id: jobId } })
     });
     if (!saved.ok) return json({ error: "قَبِل AssemblyAI المهمة وتعذر تحديث سجلها. لم تُعد النقاط لأن التفريغ قد يعمل بالفعل. معرّف المهمة: " + task.id }, 500);
+    reservation = null;
     return json({ status: "IN_PROGRESS", provider, jobId });
   } catch {
-    return json({ error: "حدث خطأ أثناء تفريغ الملف الصوتي." }, 500);
+    if (reservation && !providerAccepted) {
+      const refund = await refundCredits({
+        url: auth.url, ownerId: auth.user.id, email: auth.user.email,
+        amount: reservation.amount,
+        description: "استرداد نقاط تفريغ لم تكتمل بسبب خطأ اتصال",
+        idempotencyKey: reservation.idempotencyKey,
+        metadata: { provider: reservation.provider, jobId: reservation.jobId || null }
+      }).catch(() => ({ ok: false as const, error: "تعذر تأكيد استرداد النقاط." }));
+      if (reservation.jobId) {
+        await jobsRest(auth.url, auth.token, auth.anon, "?id=eq." + reservation.jobId + "&owner_id=eq." + auth.user.id, {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "failed", result: { provider: reservation.provider, provider_error: "تعذر إكمال إرسال المهمة.", credit_amount: reservation.amount, credit_charge_id: reservation.idempotencyKey, credit_refunded: refund.ok } })
+        }).catch(() => undefined);
+      }
+      return json({ error: refund.ok ? "حدث خطأ أثناء التفريغ، وأُعيدت نقاطك." : "تعذر إكمال التفريغ أو تأكيد استرداد النقاط. تواصل مع الدعم." }, 502);
+    }
+    return json({ error: providerAccepted ? "قبل المزود المهمة، لكن تعذر حفظ حالتها. لم تُخصم نقاطك مرة ثانية؛ تحقق من النشاط لاحقاً." : "حدث خطأ أثناء تفريغ الملف الصوتي." }, 500);
   }
 }
 
