@@ -6,8 +6,8 @@ import StudioWorkspace from "../components/studio-workspace";
 import AccountControl from "../components/account-control";
 import Link from "next/link";
 import {
-  ArrowLeft, AudioLines, Blocks, Bot, ChevronLeft, Clapperboard,
-  Code2, Film, Gamepad2, Image as ImageIcon, LayoutDashboard, Menu,
+  ArrowLeft, AudioLines, Blocks, Bot, Clapperboard,
+  Code2, Film, Gamepad2, LayoutDashboard, Menu, Command,
   Search, Settings2, ShieldCheck, WandSparkles, X, FolderOpen,
   Layers3, Zap, CircleHelp
 } from "lucide-react";
@@ -116,7 +116,7 @@ export default function Home() {
 
           <section className="nx-studios-section" id="nx-studios">
             <div className="nx-section-head"><div><span className="nx-overline">{t.toolsSpace}</span><h2>{t.studios.split("NEXORA")[0]}<i>NEXORA</i></h2><p>{t.studiosDesc}</p></div><label className="nx-studio-search"><Search size={16} /><input id="nx-studio-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchStudio} /></label></div>
-            <div className="nx-studio-grid">{filtered.map((studio, index) => { const Icon = studio.icon; return <article className="nx-studio-card" key={studio.id}><div className="nx-card-top"><span className={`nx-studio-icon ${studio.color}`}><Icon size={21} /></span></div><h3>{studio.title}</h3><p>{studio.desc}</p><button onClick={() => startStudio(studio.title, studio.id)}>{t.openStudio} <ArrowLeft size={15} /></button></article>; })}</div>
+            <div className="nx-studio-grid">{filtered.map((studio) => { const Icon = studio.icon; return <article className="nx-studio-card" key={studio.id}><div className="nx-card-top"><span className={`nx-studio-icon ${studio.color}`}><Icon size={21} /></span></div><h3>{studio.title}</h3><p>{studio.desc}</p><button onClick={() => startStudio(studio.title, studio.id)}>{t.openStudio} <ArrowLeft size={15} /></button></article>; })}</div>
             {filtered.length === 0 && <div className="nx-empty">{t.empty}</div>}
           </section>
 
