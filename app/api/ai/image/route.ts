@@ -77,6 +77,10 @@ export async function POST(request: Request) {
     const provider = (["google", "openai", "stability", "fal"].includes(body.provider || "") ? body.provider : "openai") as "google" | "openai" | "stability" | "fal";
     const usage = await checkDailyGenerationLimit({ url: auth.url, anon: auth.anon, token: auth.token, ownerId: auth.user.id, serviceType: "image" });
     if (!usage.allowed) return Response.json({ error: usage.reason === "limit" ? "وصلت إلى حدك اليومي (" + usage.limit + " عملية). جرّب غداً أو انتقل إلى Pro." : "تعذر التحقق من حد الاستخدام. حاول بعد قليل." }, { status: usage.reason === "limit" ? 429 : 503 });
+    if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية المتقدم متاح لخطة Pro." }, { status: 403 });
+    if (resolution === "4K" && (provider === "stability" || provider === "fal")) return Response.json({ error: "هذا المحرك لا يضمن 4K. اختر Gemini أو OpenAI لاستهداف 4K." }, { status: 400 });
+    if (body.realismBoost) prompt += "\n\nEnhance photorealism: physically accurate lighting and materials, natural skin and fine texture detail where relevant, realistic depth and optics, coherent shadows, subtle imperfections, lifelike color response. Preserve the requested subject and composition; avoid artificial-looking overprocessing.";
+
     const creditAmount = CREDIT_COSTS.image;
     const creditCheck = await ensureCreditBalance({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount });
     if (!creditCheck.ok) return Response.json({ error: creditCheck.error }, { status: creditCheck.status });
@@ -85,9 +89,6 @@ export async function POST(request: Request) {
     const reserved = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء صورة", idempotencyKey: operationId, metadata: creditMetadata });
     if (!reserved.ok) return Response.json({ error: reserved.error }, { status: reserved.status });
     reservation = { url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
-    if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية المتقدم متاح لخطة Pro." }, { status: 403 });
-    if (body.realismBoost) prompt += "\n\nEnhance photorealism: physically accurate lighting and materials, natural skin and fine texture detail where relevant, realistic depth and optics, coherent shadows, subtle imperfections, lifelike color response. Preserve the requested subject and composition; avoid artificial-looking overprocessing.";
-    if (resolution === "4K" && (provider === "stability" || provider === "fal")) return Response.json({ error: "هذا المحرك لا يضمن 4K. اختر Gemini أو OpenAI لاستهداف 4K." }, { status: 400 });
 
     let image = "";
     let mimeType = "image/png";
