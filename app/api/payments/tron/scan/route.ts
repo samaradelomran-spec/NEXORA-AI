@@ -58,8 +58,10 @@ export async function GET(request: Request) {
   let scanned = 0;
   let pages = 0;
   let fingerprint = "";
+  let paginationComplete = false;
+  let settlementErrors = 0;
 
-  // Bounded pagination avoids silently ignoring transfers after the first page.
+  // Never expire invoices unless the confirmed transfer history was fully paginated.
   for (let page = 0; page < 10; page++) {
     if (fingerprint) api.searchParams.set("fingerprint", fingerprint);
     const chainRes = await fetch(api, {
@@ -125,16 +127,33 @@ export async function GET(request: Request) {
       if (rpc.ok) {
         const result = await rpc.json();
         if (result?.settled && !result?.duplicate) settled++;
+        else if (!result?.settled && !result?.duplicate) settlementErrors++;
+      } else {
+        settlementErrors++;
       }
     }
 
     const nextFingerprint = chain.meta?.fingerprint || "";
-    if (!nextFingerprint || nextFingerprint === fingerprint || transactions.length === 0) break;
+    if (!nextFingerprint || nextFingerprint === fingerprint || transactions.length === 0) {
+      paginationComplete = true;
+      break;
+    }
     fingerprint = nextFingerprint;
   }
 
-  // Expire only invoices included in this scan, after a 15-minute indexing grace period.
-  // This prevents the cron from expiring a valid transfer before TronGrid exposes it as confirmed.
+  // If the page cap was reached or settlement failed, keep invoices pending for a safe retry.
+  // Never expire an invoice while a matching confirmed transfer may still be unseen or unsettled.
+  if (!paginationComplete || settlementErrors > 0) {
+    return Response.json({
+      scanned, settled, expired: 0, pages,
+      complete: false,
+      warning: !paginationComplete
+        ? "توقف الفحص عند حد الصفحات؛ بقيت الفواتير معلقة حتى يكتمل فحص الشبكة."
+        : "تعذر تسوية تحويل واحد أو أكثر؛ بقيت الفواتير معلقة لإعادة المحاولة."
+    }, { status: 503 });
+  }
+
+  // Expire only invoices included in this fully completed scan, after a 15-minute indexing grace period.
   const scannedInvoiceIds = pending.map((item) => item.id);
   const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const expireRes = await fetch(
