@@ -50,12 +50,14 @@ async function persistVideo(auth: { url: string; user: { id: string } }, jobId: 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) throw new Error("تخزين الفيديو غير مهيأ على الخادم.");
   let bytes: Buffer;
+  let declaredType = "";
   if (videoData) {
     bytes = Buffer.from(videoData, "base64");
   } else {
     if (!trustedVideoUrl(videoUrl)) throw new Error("رابط الفيديو الناتج غير موثوق أو غير مدعوم.");
     const response = await fetch(videoUrl, { cache: "no-store", signal: AbortSignal.timeout(55000) });
     if (!response.ok) throw new Error("تعذر تنزيل الفيديو النهائي من المزود.");
+    declaredType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     const declared = Number(response.headers.get("content-length") || 0);
     if (declared > MAX_VIDEO_BYTES) throw new Error("حجم الفيديو يتجاوز حد التخزين الحالي (100 MB).");
     const data = await response.arrayBuffer();
@@ -63,10 +65,19 @@ async function persistVideo(auth: { url: string; user: { id: string } }, jobId: 
     bytes = Buffer.from(data);
   }
   if (bytes.length === 0 || bytes.length > MAX_VIDEO_BYTES) throw new Error("حجم ملف الفيديو غير صالح أو يتجاوز 100 MB.");
-  const path = auth.user.id + "/videos/" + jobId + ".mp4";
+
+  // Validate the actual container instead of labelling every provider output as MP4.
+  const isMp4 = bytes.length >= 12 && bytes.toString("ascii", 4, 8) === "ftyp";
+  const isWebm = bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  const contentType = isMp4 ? "video/mp4" : isWebm ? "video/webm" : "";
+  if (!contentType || (declaredType && declaredType !== contentType && declaredType !== "application/octet-stream")) {
+    throw new Error("صيغة الفيديو الناتج غير معروفة أو لا تطابق بيانات المزود؛ لم نحفظ الملف بصيغة خاطئة.");
+  }
+  const extension = isMp4 ? "mp4" : "webm";
+  const path = auth.user.id + "/videos/" + jobId + "." + extension;
   const upload = await fetch(auth.url + "/storage/v1/object/" + VIDEO_BUCKET + "/" + path.split("/").map(encodeURIComponent).join("/"), {
     method: "POST",
-    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "video/mp4", "x-upsert": "true" },
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": contentType, "x-upsert": "true" },
     body: new Uint8Array(bytes),
     cache: "no-store",
     signal: AbortSignal.timeout(55000)
