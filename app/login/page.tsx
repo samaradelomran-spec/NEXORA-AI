@@ -88,7 +88,7 @@ export default function LoginPage() {
       <div className="nx-auth-backdrop" />
       <section className="auth-card nx-auth-card">
         <Link href="/" className="auth-back"><ArrowRight size={17} /> {t.back}</Link>
-        <div className="nx-auth-logo"><span className="nx-auth-orb nx-auth-planet" aria-hidden="true" /><b>NEXORA <i>AI</i></b></div>
+        <div className="nx-auth-logo"><span className="nx-auth-orb nx-auth-planet" aria-hidden="true" /><b>NEXORA AI</b></div>
         <div className="nx-auth-language"><label htmlFor="auth-locale">Language</label><select id="auth-locale" value={locale} onChange={e=>setLocale(e.target.value as "en" | "ar" | "fr" | "es" | "de")}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></div><p className="auth-kicker">YOUR CREATIVE SPACE</p>
         <h1>{mode === "login" ? t.welcome : t.begin}</h1>
         <p className="auth-subtitle">{mode === "login" ? t.loginSub : t.signupSub}</p>
