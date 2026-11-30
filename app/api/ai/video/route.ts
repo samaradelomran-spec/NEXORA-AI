@@ -127,6 +127,7 @@ export async function POST(request: Request) {
     let model = "";
     let resolution = "model-default";
     let creditsCharged = false;
+    let providerAccepted = false;
     const reserveVideoCredits = async () => {
       const charge = await chargeCredits({
         url: auth.url, ownerId: auth.user.id, email: auth.user.email,
@@ -294,6 +295,7 @@ export async function POST(request: Request) {
       requestId = data.request_id;
     }
 
+    providerAccepted = Boolean(requestId);
     const saved = await restJob(auth.url, auth.token, auth.anon, "?id=eq." + jobId + "&owner_id=eq." + auth.user.id, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
@@ -304,7 +306,15 @@ export async function POST(request: Request) {
     if (!saved.ok) return Response.json({ error: "قَبِل مزود الفيديو المهمة وتعذر تحديث سجلها. لم تُعد النقاط لأن المهمة قد تعمل بالفعل. معرّف الطلب: " + requestId }, { status: 500 });
     return Response.json({ jobId, requestId, provider, status: "IN_QUEUE", resolution });
   } catch {
-    return Response.json({ error: "حدث خطأ أثناء إرسال مهمة الفيديو." }, { status: 500 });
+    if (creditsCharged && !providerAccepted) {
+      const refunded = await refundRejectedVideo().catch(() => false);
+      return Response.json({
+        error: refunded
+          ? "تعذر إرسال مهمة الفيديو بسبب خطأ اتصال، وأُعيدت نقاطك."
+          : "تعذر إرسال مهمة الفيديو أو تأكيد استرداد النقاط. تواصل مع الدعم."
+      }, { status: refunded ? 502 : 503 });
+    }
+    return Response.json({ error: providerAccepted ? "قبل مزود الفيديو المهمة، لكن تعذر حفظ حالتها. لم نكرر الخصم؛ تحقق من النشاط لاحقاً." : "حدث خطأ أثناء إرسال مهمة الفيديو." }, { status: 500 });
   }
 }
 
