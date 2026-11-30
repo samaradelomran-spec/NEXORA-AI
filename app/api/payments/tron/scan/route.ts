@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const wallet = process.env.NEXORA_TRON_RECEIVE_ADDRESS, tronKey = process.env.TRONGRID_API_KEY;
   if (!url || !key || !wallet || !tronKey) return Response.json({ error: "إعداد مراقبة TRON غير مكتمل." }, { status: 503 });
   const headers = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
-  const pendingRes = await fetch(url + "/rest/v1/payment_invoices?status=eq.pending&expires_at=gt." + encodeURIComponent(new Date().toISOString()) + "&select=id,usdt_amount,created_at,expires_at&order=created_at.asc&limit=200", { headers, cache: "no-store", signal: AbortSignal.timeout(12000) });
+  // Include recently expired invoices too: the cron may run after the 45-minute invoice window.\n  // The chain timestamp is still checked against each invoice window before settlement.\n  const pendingRes = await fetch(url + "/rest/v1/payment_invoices?status=eq.pending&select=id,usdt_amount,created_at,expires_at&order=created_at.asc&limit=200", { headers, cache: "no-store", signal: AbortSignal.timeout(12000) });
   if (!pendingRes.ok) return Response.json({ error: "تعذر تحميل الفواتير المعلقة." }, { status: 502 });
   const pending = await pendingRes.json() as Array<{id:string;usdt_amount:string;created_at:string;expires_at:string}>;
   const expireRes = await fetch(url + "/rest/v1/payment_invoices?status=eq.pending&expires_at=lte." + encodeURIComponent(new Date().toISOString()), {
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   let scanned = 0;
   let pages = 0;
   let fingerprint = "";
-  for (let page = 0; page < 3; page++) {
+  for (let page = 0; page < 10; page++) {
     if (fingerprint) api.searchParams.set("fingerprint", fingerprint);
     const chainRes = await fetch(api, { headers: { "TRON-PRO-API-KEY": tronKey }, cache: "no-store", signal: AbortSignal.timeout(12000) });
     if (!chainRes.ok) return Response.json({ error: "تعذر قراءة سجل TRON. تحقق من مفتاح TronGrid." }, { status: 502 });
@@ -61,5 +61,5 @@ export async function GET(request: Request) {
     if (!nextFingerprint || nextFingerprint === fingerprint || transactions.length === 0) break;
     fingerprint = nextFingerprint;
   }
-  return Response.json({ scanned, settled, pages });
+  // Expire only invoices actually included in this scan, and allow a 15-minute indexing grace period.\n  // This avoids expiring a valid payment before the confirmed-transfer feed has exposed it.\n  const scannedInvoiceIds = pending.map((item) => item.id);\n  let expired = 0;\n  if (scannedInvoiceIds.length) {\n    const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();\n    const expireRes = await fetch(url + "/rest/v1/payment_invoices?id=in.(" + scannedInvoiceIds.join(",") + ")&status=eq.pending&expires_at=lte." + encodeURIComponent(cutoff), {\n      method: "PATCH", headers: { ...headers, Prefer: "return=representation" }, body: JSON.stringify({ status: "expired" }), cache: "no-store", signal: AbortSignal.timeout(12000)\n    });\n    if (!expireRes.ok) return Response.json({ error: "تم فحص الشبكة لكن تعذر تحديث الفواتير المنتهية." }, { status: 502 });\n    const expiredRows = await expireRes.json().catch(() => []);\n    expired = Array.isArray(expiredRows) ? expiredRows.length : 0;\n  }\n  return Response.json({ scanned, settled, expired, pages });
 }
