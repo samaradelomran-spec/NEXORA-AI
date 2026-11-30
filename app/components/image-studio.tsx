@@ -22,6 +22,7 @@ export default function ImageStudio() {
   const [resolution, setResolution] = useState("1080p");
   const [provider, setProvider] = useState<"openai" | "google" | "stability" | "fal" | "auto">("auto");
   const [image, setImage] = useState("");
+  const [imageFilename, setImageFilename] = useState("nexora-generated-image.png");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -57,6 +58,7 @@ export default function ImageStudio() {
       const bytes = Uint8Array.from(atob(data.image), (character) => character.charCodeAt(0));
       const blob = new Blob([bytes], { type: data.mimeType });
       const extension = data.mimeType === "image/jpeg" ? "jpg" : data.mimeType === "image/webp" ? "webp" : "png";
+      setImageFilename("nexora-generated-image." + extension);
       const path = session.user.id + "/uploads/" + crypto.randomUUID() + "-generated-image." + extension;
       const { error: storageError } = await supabase.storage.from("nexora-files").upload(path, blob, { contentType: data.mimeType, upsert: false });
       if (storageError) {
@@ -84,7 +86,7 @@ export default function ImageStudio() {
     <label className="image-engine-note"><input type="checkbox" checked={realismBoost} onChange={(e) => setRealismBoost(e.target.checked)} disabled={!isPro || busy} /> {t.realism} {isPro ? "(Pro)" : "— " + t.pro}</label>
     <button className="image-generate-btn" onClick={() => void generate()} disabled={busy || !prompt.trim()}>{busy ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />}{busy ? t.generating : t.create}</button>
     {notice && <p className="image-studio-notice" role="status">{notice} {notice === t.loginRequired && <Link href="/login">{t.login}</Link>}</p>}
-    {image && <div className="image-result"><img src={image} alt={t.alt} /><a href={image} download="nexora-generated-image.png"><Download size={16} /> {t.download}</a></div>}
+    {image && <div className="image-result"><img src={image} alt={t.alt} /><a href={image} download={imageFilename}><Download size={16} /> {t.download}</a></div>}
     <p className="image-studio-foot">{t.foot}</p>
   </section>;
 }
