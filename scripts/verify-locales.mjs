@@ -91,3 +91,12 @@ test("every locale-aware app component declares all five translation branches", 
     }
   }
 });
+
+test("admin endpoints authorize exactly one configured platform owner", () => {
+  const helper = read("lib/server/admin-auth.ts");
+  assert.match(helper, /owners\.length === 1/);
+  assert.match(helper, /owners\[0\] === email\.trim\(\)\.toLowerCase\(\)/);
+  for (const path of ["app/api/admin/overview/route.ts", "app/api/admin/health/route.ts", "app/api/admin/payments/route.ts", "app/api/admin/credits/route.ts"]) {
+    assert.match(read(path), /isNexoraOwner\(user\.email\)/, path + " must enforce owner-only access");
+  }
+});
