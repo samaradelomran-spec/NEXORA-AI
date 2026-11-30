@@ -1,3 +1,5 @@
+import { isNexoraOwner } from "./admin-auth";
+
 type UsageArgs = { url: string; anon: string; token: string; ownerId: string; serviceType: string; requestId?: string };
 
 const fallbackLimits: Record<string, { free: number; pro: number }> = {
@@ -22,8 +24,7 @@ export async function checkDailyGenerationLimit(args: UsageArgs): Promise<
     const identityResponse = await fetch(args.url + "/auth/v1/user", { headers, cache: "no-store", signal: AbortSignal.timeout(12000) });
     if (identityResponse.ok) {
       const identity = await identityResponse.json() as { email?: string };
-      const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
-      if (identity.email && admins.includes(identity.email.toLowerCase())) {
+      if (isNexoraOwner(identity.email)) {
         return { allowed: true, used: 0, limit: 2_147_483_647, plan: "pro" };
       }
     }
