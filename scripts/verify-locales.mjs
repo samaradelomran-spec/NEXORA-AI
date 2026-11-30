@@ -102,3 +102,12 @@ test("admin endpoints authorize exactly one configured platform owner", () => {
     assert.match(read(path), /isNexoraOwner\(user\.email\)/, path + " must enforce owner-only access");
   }
 });
+
+test("TRON scanner never expires invoices after a truncated chain scan or failed settlement", () => {
+  const source = read("app/api/payments/tron/scan/route.ts");
+  assert.match(source, /let paginationComplete = false/);
+  assert.match(source, /let settlementErrors = 0/);
+  assert.match(source, /if \(!paginationComplete \|\| settlementErrors > 0\)/);
+  assert.match(source, /expired: 0, pages,[\s\S]*complete: false/);
+  assert.match(source, /if \(!paginationComplete \|\| settlementErrors > 0\)[\s\S]*?return Response\.json[\s\S]*?const scannedInvoiceIds/);
+});
