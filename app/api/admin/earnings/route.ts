@@ -2,8 +2,8 @@ import { isNexoraOwner } from "../../../../lib/server/admin-auth";
 export const dynamic = "force-dynamic";
 
 async function authorize(request: Request) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\\/+$/, "");
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!token || !url || !anon) return { error: "سجّل الدخول أولاً.", status: 401 };
