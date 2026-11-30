@@ -87,7 +87,9 @@ async function signedVideoUrl(auth: { url: string }, path: string) {
   });
   if (!response.ok) return null;
   const result = await response.json() as { signedURL?: string };
-  return result.signedURL ? new URL(result.signedURL, auth.url + "/storage/v1").toString() : null;
+  if (!result.signedURL) return null;
+  const signedPath = result.signedURL.startsWith("/") ? result.signedURL : "/" + result.signedURL;
+  return auth.url.replace(/\/$/, "") + "/storage/v1" + (signedPath.startsWith("/object/") ? signedPath : "/object/" + signedPath);
 }
 
 export async function POST(request: Request) {
