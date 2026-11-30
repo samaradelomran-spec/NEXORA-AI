@@ -50,9 +50,11 @@ test("login and admin language selectors expose all five choices", () => {
   }
 });
 
-test("2K and 4K image responses are checked against actual PNG pixel dimensions", () => {
+test("2K and 4K image responses are checked against actual PNG and JPEG pixel dimensions", () => {
   const source = read("app/api/ai/image/route.ts");
-  assert.match(source, /readPngDimensions\(image\)/);
+  assert.match(source, /readImageDimensions\(image\)/);
+  assert.match(source, /89504e470d0a1a0a/);
+  assert.match(source, /frameMarkers\.has\(marker\)/);
   assert.match(source, /width: 2048, height: 1152/);
   assert.match(source, /width: 3840, height: 2160/);
   assert.match(source, /finally\s*\{\s*if \(reservation && !generationSucceeded\)/);
