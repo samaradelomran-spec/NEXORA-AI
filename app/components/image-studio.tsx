@@ -62,9 +62,13 @@ export default function ImageStudio() {
       if (storageError) {
         setNotice(`${t.cloudMissing} ${data.model}`);
       } else {
-        const { data: signed } = await supabase.storage.from("nexora-files").createSignedUrl(path, 3600);
-        if (signed?.signedUrl) setImage(signed.signedUrl);
-        setNotice(`${t.saved} ${data.resolution}.`);
+        const { data: signed, error: signedError } = await supabase.storage.from("nexora-files").createSignedUrl(path, 3600);
+        if (signedError || !signed?.signedUrl) {
+          setNotice(`${t.cloudMissing} ${data.model}`);
+        } else {
+          setImage(signed.signedUrl);
+          setNotice(`${t.saved} ${data.resolution}.`);
+        }
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t.saveError);
