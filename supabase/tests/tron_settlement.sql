@@ -41,7 +41,7 @@ begin
   returning id into v_replay_invoice;
 
   v_reuse := public.nexora_settle_tron_invoice(
-    v_replay_invoice, v_txid, v_sender, (extract(epoch from now()) * 1000)::bigint, 123.456790
+    v_replay_invoice, upper(v_txid), v_sender, (extract(epoch from now()) * 1000)::bigint, 123.456790
   );
   if v_reuse->>'reason' <> 'transaction_already_used' then
     raise exception 'A transaction must not settle two invoices: %', v_reuse;
