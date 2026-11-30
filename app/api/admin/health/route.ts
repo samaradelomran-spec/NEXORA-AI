@@ -60,6 +60,46 @@ async function probe(
   }
 }
 
+
+async function probeProvider(
+  id: string,
+  label: string,
+  endpoint: string,
+  headers: Record<string, string>,
+  configured: boolean
+): Promise<HealthCheck> {
+  const started = Date.now();
+  if (!configured) {
+    return { id, label, ok: false, detail: "مفتاح المزود أو إعداد النموذج غير موجود في بيئة الخادم.", latencyMs: null };
+  }
+  try {
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000)
+    });
+    const latencyMs = Date.now() - started;
+    await response.body?.cancel().catch(() => undefined);
+    if (response.ok) {
+      return { id, label, ok: true, detail: "نجح اتصال API غير مدفوع لقراءة قائمة النماذج؛ لم يتم إنشاء محتوى أو استهلاك رصيد توليد.", latencyMs };
+    }
+    return {
+      id,
+      label,
+      ok: false,
+      detail: response.status === 401 || response.status === 403
+        ? "رفض المزود المفتاح أو صلاحيات الحساب."
+        : response.status === 429
+          ? "اتصال المزود وصل إلى حد الطلبات المؤقت."
+          : "أعاد المزود HTTP " + response.status + ".",
+      latencyMs
+    };
+  } catch {
+    return { id, label, ok: false, detail: "تعذر الاتصال بنقطة فحص المزود ضمن المهلة المحددة.", latencyMs: Date.now() - started };
+  }
+}
+
 async function probeQuotaRpc(base: string, headers: Record<string, string>): Promise<HealthCheck> {
   const started = Date.now();
   try {
@@ -128,7 +168,17 @@ export async function POST(request: Request) {
     probe("plan-limits", "حدود الخطط", base + "/rest/v1/plan_limits?select=plan&limit=1", headers, "تعذر الاتصال بجدول plan_limits."),
     probeQuotaColumn(base, headers),
     probeQuotaRpc(base, headers),
-    probe("storage", "التخزين السحابي", base + "/storage/v1/bucket", headers, "تعذر الاتصال بخدمة التخزين.")
+    probe("storage", "التخزين السحابي", base + "/storage/v1/bucket", headers, "تعذر الاتصال بخدمة التخزين."),
+    probeProvider("provider-openai", "OpenAI API", "https://api.openai.com/v1/models", { Authorization: "Bearer " + (process.env.OPENAI_API_KEY || "") }, Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL)),
+    probeProvider("provider-anthropic", "Anthropic API", "https://api.anthropic.com/v1/models", { "x-api-key": process.env.ANTHROPIC_API_KEY || "", "anthropic-version": "2023-06-01" }, Boolean(process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_MODEL)),
+    probeProvider("provider-google", "Google Gemini API", "https://generativelanguage.googleapis.com/v1beta/models", { "x-goog-api-key": process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY || "" }, Boolean((process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY) && process.env.GEMINI_MODEL)),
+    probeProvider("provider-mistral", "Mistral API", "https://api.mistral.ai/v1/models", { Authorization: "Bearer " + (process.env.MISTRAL_API_KEY || "") }, Boolean(process.env.MISTRAL_API_KEY && process.env.MISTRAL_MODEL)),
+    probeProvider("provider-deepseek", "DeepSeek API", "https://api.deepseek.com/models", { Authorization: "Bearer " + (process.env.DEEPSEEK_API_KEY || "") }, Boolean(process.env.DEEPSEEK_API_KEY && process.env.DEEPSEEK_MODEL)),
+    probeProvider("provider-groq", "Groq API", "https://api.groq.com/openai/v1/models", { Authorization: "Bearer " + (process.env.GROQ_API_KEY || "") }, Boolean(process.env.GROQ_API_KEY && process.env.GROQ_MODEL)),
+    probeProvider("provider-xai", "xAI API", "https://api.x.ai/v1/models", { Authorization: "Bearer " + (process.env.XAI_API_KEY || "") }, Boolean(process.env.XAI_API_KEY && process.env.XAI_MODEL)),
+    probeProvider("provider-cohere", "Cohere API", "https://api.cohere.com/v2/models", { Authorization: "Bearer " + (process.env.COHERE_API_KEY || "") }, Boolean(process.env.COHERE_API_KEY && process.env.COHERE_MODEL)),
+    probeProvider("provider-together", "Together AI API", "https://api.together.xyz/v1/models", { Authorization: "Bearer " + (process.env.TOGETHER_API_KEY || "") }, Boolean(process.env.TOGETHER_API_KEY && process.env.TOGETHER_MODEL)),
+    probeProvider("provider-fireworks", "Fireworks AI API", "https://api.fireworks.ai/inference/v1/models", { Authorization: "Bearer " + (process.env.FIREWORKS_API_KEY || "") }, Boolean(process.env.FIREWORKS_API_KEY && process.env.FIREWORKS_MODEL))
   ]);
 
   const passed = checks.filter((check) => check.ok).length;
@@ -138,7 +188,7 @@ export async function POST(request: Request) {
     summary: { passed, total: checks.length },
     checks,
     checkedAt: new Date().toISOString(),
-    note: "هذا اختبار وصول فعلي إلى واجهات Supabase والجداول المحددة. لا ينفذ عمليات كتابة أو دفع أو توليد، ولا يثبت صلاحية مفاتيح مزودي الذكاء الاصطناعي."
+    note: "هذا اختبار وصول فعلي إلى Supabase، كما يفحص اتصال مزودي النماذج عبر طلبات GET غير مدفوعة عندما تكون مفاتيحهم مهيأة. لا ينفذ عمليات كتابة أو دفع أو توليد، ونجاح الاتصال لا يضمن أن كل نموذج متاح للتوليد."
   }, {
     headers: {
       "Cache-Control": "no-store, max-age=0",
