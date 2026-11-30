@@ -72,32 +72,39 @@ async function probeProvider(
   if (!configured) {
     return { id, label, ok: false, detail: "مفتاح المزود أو إعداد النموذج غير موجود في بيئة الخادم.", latencyMs: null };
   }
-  try {
-    const response = await fetch(endpoint, {
-      method: "GET",
-      headers,
-      cache: "no-store",
-      signal: AbortSignal.timeout(9000)
-    });
-    const latencyMs = Date.now() - started;
-    await response.body?.cancel().catch(() => undefined);
-    if (response.ok) {
-      return { id, label, ok: true, detail: "نجح اتصال API غير مدفوع لقراءة قائمة النماذج؛ لم يتم إنشاء محتوى أو استهلاك رصيد توليد.", latencyMs };
+
+  // Two independent, non-billable model-list requests reduce false positives from a single transient response.
+  const attempts: Array<{ ok: boolean; status: number | null }> = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "GET",
+        headers,
+        cache: "no-store",
+        signal: AbortSignal.timeout(9000)
+      });
+      await response.body?.cancel().catch(() => undefined);
+      attempts.push({ ok: response.ok, status: response.status });
+    } catch {
+      attempts.push({ ok: false, status: null });
     }
-    return {
-      id,
-      label,
-      ok: false,
-      detail: response.status === 401 || response.status === 403
-        ? "رفض المزود المفتاح أو صلاحيات الحساب."
-        : response.status === 429
-          ? "اتصال المزود وصل إلى حد الطلبات المؤقت."
-          : "أعاد المزود HTTP " + response.status + ".",
-      latencyMs
-    };
-  } catch {
-    return { id, label, ok: false, detail: "تعذر الاتصال بنقطة فحص المزود ضمن المهلة المحددة.", latencyMs: Date.now() - started };
   }
+
+  const latencyMs = Date.now() - started;
+  const passed = attempts.filter((attempt) => attempt.ok).length;
+  if (passed === 2) {
+    return { id, label, ok: true, detail: "نجح اختبارا اتصال API غير المدفوعان مرتين متتاليتين لقراءة قائمة النماذج؛ لم يتم إنشاء محتوى أو استهلاك رصيد توليد.", latencyMs };
+  }
+  const statuses = attempts.map((attempt) => attempt.status === null ? "timeout" : "HTTP " + attempt.status).join(" / ");
+  const authRejected = attempts.some((attempt) => attempt.status === 401 || attempt.status === 403);
+  const rateLimited = attempts.some((attempt) => attempt.status === 429);
+  return {
+    id,
+    label,
+    ok: false,
+    detail: "نجح " + passed + " من أصل اختبارَي الاتصال. " + (authRejected ? "رفض المزود المفتاح أو صلاحيات الحساب." : rateLimited ? "وصل المزود إلى حد الطلبات المؤقت." : "الاستجابات: " + statuses + "."),
+    latencyMs
+  };
 }
 
 async function probeQuotaRpc(base: string, headers: Record<string, string>): Promise<HealthCheck> {
