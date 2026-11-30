@@ -48,6 +48,10 @@ async function verifyConfirmedUsdtPayout(txid: string, address: string, amount: 
   if (expected === null) return false;
   const apiKey = process.env.TRONGRID_API_KEY;
   if (!apiKey) throw new Error("TRONGRID_API_KEY غير مهيأ؛ لا يمكن التحقق من التحويل على الشبكة.");
+  const expectedSender = process.env.NEXORA_TRON_PAYOUT_FROM_ADDRESS;
+  if (!expectedSender || !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(expectedSender)) {
+    throw new Error("يجب ضبط NEXORA_TRON_PAYOUT_FROM_ADDRESS بعنوان محفظة الخزينة المرسلة قبل اعتماد السحب.");
+  }
   let fingerprint = "";
   for (let page = 0; page < 10; page++) {
     const query = new URLSearchParams({ only_confirmed: "true", only_to: "true", contract_address: USDT_CONTRACT, limit: "200" });
@@ -57,10 +61,12 @@ async function verifyConfirmedUsdtPayout(txid: string, address: string, amount: 
       cache: "no-store", signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) throw new Error("تعذر التحقق من التحويل المؤكد عبر TronGrid.");
-    const payload = await response.json() as { data?: Array<{ transaction_id?: string; type?: string; value?: string; token_info?: { address?: string; decimals?: number } }>; meta?: { fingerprint?: string } };
+    const payload = await response.json() as { data?: Array<{ transaction_id?: string; type?: string; from?: string; to?: string; value?: string; token_info?: { address?: string; decimals?: number } }>; meta?: { fingerprint?: string } };
     const transfer = (payload.data || []).find((item) =>
       item.transaction_id?.toLowerCase() === txid.toLowerCase()
       && item.type === "Transfer"
+      && item.from === expectedSender
+      && item.to === address
       && item.token_info?.address === USDT_CONTRACT
       && item.token_info?.decimals === 6
       && item.value === expected.toString()
