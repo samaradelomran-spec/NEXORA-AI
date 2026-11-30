@@ -6,10 +6,10 @@ import StudioWorkspace from "../components/studio-workspace";
 import AccountControl from "../components/account-control";
 import Link from "next/link";
 import {
-  ArrowLeft, AudioLines, Bell, Blocks, Bot, Check, ChevronLeft, Clapperboard,
+  ArrowLeft, AudioLines, Blocks, Bot, ChevronLeft, Clapperboard,
   Code2, Film, Gamepad2, Image as ImageIcon, LayoutDashboard, Menu,
-  Search, Settings2, ShieldCheck, WandSparkles, Video, X, FolderOpen,
-  Layers3, Zap, Command, CircleHelp
+  Search, Settings2, ShieldCheck, WandSparkles, X, FolderOpen,
+  Layers3, Zap, CircleHelp
 } from "lucide-react";
 
 const baseStudios = [
@@ -55,30 +55,25 @@ export default function Home() {
   return (
     <main className="nx-shell" dir={rtl ? "rtl" : "ltr"} lang={locale}>
       <aside className={`nx-sidebar ${mobileOpen ? "nx-sidebar-open" : ""}`}>
-        <Link href="/workspace" className="nx-brand">
-          <span className="nx-brand-mark nx-monogram nx-brand-globe" aria-hidden="true" />
-          <span><b>NEXORA <i>AI</i></b><small>CREATIVE INTELLIGENCE</small></span>
+        <Link href="/workspace" className="nx-brand" aria-label="NEXORA AI">
+          <span className="nx-brand-mark nx-brand-letter" aria-hidden="true">N</span>
+          <span><b>NEXORA AI</b><small>AI WORKSPACE</small></span>
           <button className="nx-icon-btn nx-mobile-close" onClick={(event) => { event.preventDefault(); setMobileOpen(false); }} aria-label={t.language}><X size={18} /></button>
         </Link>
-        <div className="nx-side-caption">WORKSPACE</div>
+        <div className="nx-side-caption">{t.workspace}</div>
         <button className={`nx-nav-item ${active === "all" ? "is-active" : ""}`} onClick={() => { setActive("all"); setMobileOpen(false); }}><LayoutDashboard size={17} /> {t.overview}</button>
-        <div className="nx-side-caption">AI STUDIOS</div>
+        <div className="nx-side-caption">{t.studios}</div>
         {studios.map((studio) => {
           const Icon = studio.icon;
           return <button key={studio.id} className={`nx-nav-item ${active === studio.id ? "is-active" : ""}`} onClick={() => { window.location.assign(`/studios/${studio.id}`); setMobileOpen(false); }}><Icon size={17} />{studio.title.replace("استوديو ", "").replace("Studio ", "").replace("studio ", "").replace("Estudio ", "").replace("Estudio de ", "").replace("Studio de ", "")}</button>;
         })}
-        <div className="nx-side-caption">YOUR SPACE</div>
+        <div className="nx-side-caption">{t.myProjects}</div>
         <Link className="nx-nav-item" href="/projects"><FolderOpen size={17} /> {t.myProjects}</Link>
         <Link className="nx-nav-item" href="/files"><Blocks size={17} /> {t.cloudFiles}</Link>
         <Link className="nx-nav-item" href="/models"><Layers3 size={17} /> {t.models}</Link>
         <Link className="nx-nav-item" href="/activity"><Bell size={17} /> {t.activity}</Link>
         <div className="nx-sidebar-bottom">
-          <div className="nx-upgrade">
-            <div className="nx-upgrade-icon"><Zap size={17} /></div>
-            <b>{t.upgrade}</b>
-            <p>{t.upgradeDesc}</p>
-            <Link href="/pricing">{t.plans} <ArrowLeft size={14} /></Link>
-          </div>
+          <Link className="nx-nav-item" href="/pricing"><Zap size={17} /> {t.plans}</Link>
           <Link className="nx-nav-item" href="/settings"><Settings2 size={17} /> {t.settings}</Link>
           <Link className="nx-nav-item" href="/admin"><ShieldCheck size={17} /> {t.admin}</Link>
         </div>
@@ -90,17 +85,16 @@ export default function Home() {
         <header className="nx-topbar">
           <div className="nx-topbar-start">
             <button className="nx-icon-btn nx-mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={19} /></button>
-            <div className="nx-breadcrumb"><span>{t.workspace}</span><ChevronLeft size={13} /><b>{active === "all" ? t.overview : studios.find((s) => s.id === active)?.title}</b></div>
+            <div className="nx-breadcrumb" dir={rtl ? "rtl" : "ltr"}><b>{active === "all" ? t.overview : studios.find((s) => s.id === active)?.title}</b></div>
           </div>
-          <div className="nx-topbar-actions"><label className="nx-language-select" aria-label={t.language}><span>{locale.toUpperCase()}</span><select value={locale} onChange={event=>setLocale(event.target.value as "en" | "ar" | "fr" | "es" | "de")}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></label>
-            <button className="nx-search-shortcut" onClick={() => { document.getElementById("nx-studio-search")?.focus(); document.getElementById("nx-studios")?.scrollIntoView({ behavior: "smooth" }); }}><Search size={16} /><span>{t.search}</span><kbd>⌘ K</kbd></button>
-            <Link href="/activity" className="nx-icon-btn" aria-label={t.activity}><Bell size={17} /></Link>
+          <div className="nx-topbar-actions">
+            <label className="nx-language-select" aria-label={t.language}><span>{locale.toUpperCase()}</span><select value={locale} onChange={event=>setLocale(event.target.value as "en" | "ar" | "fr" | "es" | "de")}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></label>
             <AccountControl />
           </div>
         </header>
 
         <div className="nx-content">
-          <section className="nx-hero">
+          <section className="nx-hero nx-workspace-welcome">
             <div className="nx-hero-copy">
               <div className="nx-eyebrow"><span /> {t.heroEyebrow}</div>
               <h1>{t.heroTitle} <em>{t.heroAccent}</em><br />{t.heroTitle2}</h1>
@@ -109,18 +103,7 @@ export default function Home() {
                 <a href="#nx-studios" className="nx-primary-btn">{t.explore} <ArrowLeft size={16} /></a>
                 <Link href="/projects" className="nx-quiet-btn">{t.myProjects} <FolderOpen size={16} /></Link>
               </div>
-              <div className="nx-trust-line"><span><Check size={13} /> {t.trust1}</span><span><Check size={13} /> {t.trust2}</span><span><Check size={13} /> {t.trust3}</span></div>
             </div>
-            <div className="nx-hero-art" aria-hidden="true">
-              <div className="nx-art-grid" />
-              <div className="nx-art-glow" />
-              <div className="nx-orbit nx-orbit-one" /><div className="nx-orbit nx-orbit-two" />
-              <div className="nx-glass-tile"><div className="nx-tile-top"><span /><span /><span /><small> NEXORA / STUDIO</small></div><div className="nx-tile-logo nx-tile-wave" aria-hidden="true" /><div className="nx-tile-bottom"><i /><i /><i /><i /></div></div>
-              <div className="nx-float-card nx-float-a"><ImageIcon size={16} /><span>{t.visual}</span><b>01</b></div>
-              <div className="nx-float-card nx-float-b"><Video size={16} /><span>{t.video}</span><b>02</b></div>
-              <div className="nx-art-caption">CREATE · BUILD · IMAGINE</div>
-            </div>
-            <div className="nx-hero-index">N° 01 <span>CREATIVE WORKSPACE</span></div>
           </section>
 
           <section className="nx-prompt-panel" id="workspace">
@@ -133,7 +116,7 @@ export default function Home() {
 
           <section className="nx-studios-section" id="nx-studios">
             <div className="nx-section-head"><div><span className="nx-overline">{t.toolsSpace}</span><h2>{t.studios.split("NEXORA")[0]}<i>NEXORA</i></h2><p>{t.studiosDesc}</p></div><label className="nx-studio-search"><Search size={16} /><input id="nx-studio-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchStudio} /></label></div>
-            <div className="nx-studio-grid">{filtered.map((studio, index) => { const Icon = studio.icon; return <article className="nx-studio-card" key={studio.id}><div className="nx-card-top"><span className={`nx-studio-icon ${studio.color}`}><Icon size={21} /></span><small>{String(index + 1).padStart(2, "0")} / 10</small></div><span className="nx-studio-tag">{studio.tag}</span><h3>{studio.title}</h3><p>{studio.desc}</p><button onClick={() => startStudio(studio.title, studio.id)}>{t.openStudio} <ArrowLeft size={15} /></button></article>; })}</div>
+            <div className="nx-studio-grid">{filtered.map((studio, index) => { const Icon = studio.icon; return <article className="nx-studio-card" key={studio.id}><div className="nx-card-top"><span className={`nx-studio-icon ${studio.color}`}><Icon size={21} /></span></div><h3>{studio.title}</h3><p>{studio.desc}</p><button onClick={() => startStudio(studio.title, studio.id)}>{t.openStudio} <ArrowLeft size={15} /></button></article>; })}</div>
             {filtered.length === 0 && <div className="nx-empty">{t.empty}</div>}
           </section>
 
