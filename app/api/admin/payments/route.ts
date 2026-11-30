@@ -1,3 +1,4 @@
+import { isNexoraOwner } from "../../../../lib/server/admin-auth";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
@@ -7,8 +8,7 @@ export async function GET(request: Request) {
     const auth = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(12000) });
     if (!auth.ok) return Response.json({ error: "الجلسة غير صالحة." }, { status: 401 });
     const user = await auth.json() as { email?: string };
-  const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-  if (!user.email || !admins.includes(user.email.toLowerCase())) return Response.json({ error: "غير مصرح." }, { status: 403 });
+  if (!isNexoraOwner(user.email)) return Response.json({ error: "غير مصرح: هذه الوظيفة لمالك المنصة فقط." }, { status: 403 });
   if (!key) return Response.json({ error: "مفتاح قاعدة البيانات غير مهيأ." }, { status: 503 });
   const res = await fetch(url + "/rest/v1/payment_invoices?select=id,owner_id,package_code,credits,usd_price,usdt_amount,status,txid,sender_address,created_at,paid_at&order=created_at.desc&limit=100", {
     headers: { apikey: key, Authorization: "Bearer " + key }, cache: "no-store", signal: AbortSignal.timeout(15000)
