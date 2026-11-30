@@ -36,6 +36,43 @@ export async function GET(request: Request) {
   } catch { return Response.json({ error: "حدث خطأ أثناء تحميل الأرباح." }, { status: 500 }); }
 }
 
+
+const USDT_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+function toUsdtMicros(value: string): bigint | null {
+  const match = value.match(/^(\d+)(?:\.(\d{1,6}))?$/);
+  if (!match) return null;
+  return BigInt(match[1]) * 1000000n + BigInt((match[2] || "").padEnd(6, "0") || "0");
+}
+async function verifyConfirmedUsdtPayout(url: string, key: string, txid: string, address: string, amount: string) {
+  const expected = toUsdtMicros(amount);
+  if (expected === null) return false;
+  const apiKey = process.env.TRONGRID_API_KEY;
+  if (!apiKey) throw new Error("TRONGRID_API_KEY غير مهيأ؛ لا يمكن التحقق من التحويل على الشبكة.");
+  let fingerprint = "";
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({ only_confirmed: "true", only_to: "true", contract_address: USDT_CONTRACT, limit: "200" });
+    if (fingerprint) query.set("fingerprint", fingerprint);
+    const response = await fetch("https://api.trongrid.io/v1/accounts/" + encodeURIComponent(address) + "/transactions/trc20?" + query.toString(), {
+      headers: { accept: "application/json", "TRON-PRO-API-KEY": apiKey },
+      cache: "no-store", signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error("تعذر التحقق من التحويل المؤكد عبر TronGrid.");
+    const payload = await response.json() as { data?: Array<{ transaction_id?: string; type?: string; value?: string; token_info?: { address?: string; decimals?: number } }>; meta?: { fingerprint?: string } };
+    const transfer = (payload.data || []).find((item) =>
+      item.transaction_id?.toLowerCase() === txid.toLowerCase()
+      && item.type === "Transfer"
+      && item.token_info?.address === USDT_CONTRACT
+      && item.token_info?.decimals === 6
+      && item.value === expected.toString()
+    );
+    if (transfer) return true;
+    const next = payload.meta?.fingerprint;
+    if (!next || next === fingerprint) break;
+    fingerprint = next;
+  }
+  return false;
+}
+
 export async function POST(request: Request) {
   const auth = await authorize(request);
   if ("error" in auth) return Response.json({ error: auth.error }, { status: auth.status });
@@ -52,6 +89,17 @@ export async function POST(request: Request) {
     } else {
       if (!["approved","paid","rejected"].includes(body.action) || typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return Response.json({ error: "إجراء السحب غير صالح." }, { status: 400 });
       if (body.action === "paid" && (typeof body.txid !== "string" || !/^[0-9a-f]{64}$/i.test(body.txid))) return Response.json({ error: "أدخل TXID صحيحاً بعد تنفيذ التحويل يدوياً." }, { status: 400 });
+      if (body.action === "paid") {
+        const payoutResponse = await fetch(auth.url + "/rest/v1/owner_payout_requests?select=id,amount_usdt,payout_address,status&id=eq." + encodeURIComponent(body.id) + "&limit=1", { headers: { apikey: auth.key, Authorization: "Bearer " + auth.key }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+        if (!payoutResponse.ok) return Response.json({ error: "تعذر قراءة طلب السحب قبل التحقق من التحويل." }, { status: 502 });
+        const rows = await payoutResponse.json() as Array<{ id:string; amount_usdt:string; payout_address:string; status:string }>;
+        const payout = rows[0];
+        if (!payout || !["requested","approved"].includes(payout.status)) return Response.json({ error: "طلب السحب غير موجود أو مغلق." }, { status: 409 });
+        let verified = false;
+        try { verified = await verifyConfirmedUsdtPayout(auth.url, auth.key, body.txid, payout.payout_address, String(payout.amount_usdt)); }
+        catch (error) { return Response.json({ error: error instanceof Error ? error.message : "تعذر التحقق من التحويل." }, { status: 503 }); }
+        if (!verified) return Response.json({ error: "لم نعثر على تحويل USDT TRC20 مؤكّد يطابق TXID والمحفظة والمبلغ بالكامل. لم نغيّر حالة الطلب." }, { status: 409 });
+      }
       rpc = "nexora_owner_update_payout"; args = { p_id: body.id, p_status: body.action, p_txid: body.txid || null, p_note: typeof body.note === "string" ? body.note.slice(0,240) : null };
     }
     const response = await fetch(auth.url + "/rest/v1/rpc/" + rpc, { method: "POST", headers, body: JSON.stringify(args), cache: "no-store", signal: AbortSignal.timeout(15000) });
