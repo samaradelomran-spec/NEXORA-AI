@@ -27,7 +27,7 @@ test("document-level locale synchronizer supports all five locales", () => {
 
 test("login page contains a translation dictionary for every locale", () => {
   const source = read("app/login/page.tsx");
-  for (const locale of localeCodes) assert.match(source, new RegExp("\\b" + locale + ": \\{"));
+  for (const locale of localeCodes) assert.match(source, new RegExp("\\b" + locale + ":\\s*\\{"));
 });
 
 test("admin console contains a translation dictionary for every locale", () => {
@@ -39,7 +39,7 @@ test("creative studio and long-form runtime copy contain every locale", () => {
   const source = read("app/components/creative-studio.tsx");
   for (const locale of localeCodes) {
     assert.match(source, new RegExp("\\b" + locale + ": \\{"));
-    assert.match(source, new RegExp("\\b" + locale + ": \\{[^\\n]*film"));
+    assert.match(source, new RegExp("\\b" + locale + ":\\s*\\{[^\\n]*film"));
   }
 });
 
