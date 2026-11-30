@@ -8,13 +8,14 @@ export async function GET() {
   const googleKey = hasAny("GOOGLE_AI_API_KEY", "GEMINI_API_KEY");
   const supabaseConfigured = has("NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY");
   const serviceConfigured = has("SUPABASE_SERVICE_ROLE_KEY");
+  const configuredOwners = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((value) => value.trim()).filter(Boolean);
   const checks = [
     { id: "supabase", label: "Supabase للحسابات والبيانات", configured: supabaseConfigured && serviceConfigured, required: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"], note: "وجود المفاتيح لا يثبت وجود الجداول أو نجاح سياسات RLS." },
     { id: "email-auth", label: "تسجيل البريد الإلكتروني", configured: false, required: ["إعداد Email Provider وSMTP داخل Supabase"], note: "لا يمكن تأكيد إعداد Email Provider وSMTP من متغيرات الموقع؛ يلزم فحص Supabase وتجربة تسجيل دخول فعلية." },
     { id: "google-oauth", label: "دخول Google", configured: false, required: ["إعداد Google OAuth داخل Supabase ومزود Google"], note: "حالة OAuth غير قابلة للقراءة من متغيرات الموقع؛ يلزم التحقق يدوياً داخل Supabase وتجربة تسجيل دخول فعلية." },
     { id: "microsoft-oauth", label: "دخول Microsoft", configured: false, required: ["تفعيل Azure Provider وإعداد بيانات تطبيق Microsoft داخل Supabase"], note: "حالة Azure OAuth غير قابلة للقراءة من متغيرات الموقع؛ يلزم التحقق يدوياً وتجربة تسجيل دخول فعلية." },
     { id: "apple-oauth", label: "دخول Apple", configured: false, required: ["إعداد Apple Service ID والمفتاح وبيانات الفريق داخل Supabase"], note: "حالة Apple OAuth غير قابلة للقراءة من متغيرات الموقع؛ يلزم التحقق يدوياً وتجربة تسجيل دخول فعلية." },
-    { id: "admin", label: "صلاحيات NEXORA MASTER CONTROL", configured: has("NEXORA_ADMIN_EMAILS") && serviceConfigured, required: ["NEXORA_ADMIN_EMAILS", "SUPABASE_SERVICE_ROLE_KEY"], note: "فحص وجود الإعدادات فقط؛ صلاحيات الخادم تُختبر منفصلة." },
+    { id: "admin", label: "صلاحيات NEXORA MASTER CONTROL", configured: configuredOwners.length === 1 && serviceConfigured, required: ["بريد مالك واحد فقط في NEXORA_ADMIN_EMAILS", "SUPABASE_SERVICE_ROLE_KEY"], note: "تُرفض قائمة المالكين إذا احتوت أكثر من بريد؛ فحص الإعدادات لا يغني عن اختبار الجلسة." },
     { id: "credits", label: "محفظة النقاط", configured: supabaseConfigured && serviceConfigured, required: ["Supabase", "SUPABASE_SERVICE_ROLE_KEY", "تطبيق migrations"], note: "يجب تطبيق migrations واختبار عمليات الشحن والخصم والاسترداد." },
     { id: "tron", label: "دفع USDT عبر TRON TRC20", configured: has("NEXORA_TRON_RECEIVE_ADDRESS", "TRONGRID_API_KEY", "PAYMENT_CRON_SECRET") && serviceConfigured, required: ["NEXORA_TRON_RECEIVE_ADDRESS", "TRONGRID_API_KEY", "PAYMENT_CRON_SECRET", "SUPABASE_SERVICE_ROLE_KEY"], note: "لا تعتبر المدفوعات جاهزة قبل تطبيق migration واختبار تحويل حقيقي مضبوط." },
     { id: "stripe", label: "اشتراكات Stripe", configured: has("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_PRICE_ID"), required: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_PRICE_ID"], note: "يلزم اختبار Checkout وWebhook في وضع الاختبار قبل التفعيل." },
