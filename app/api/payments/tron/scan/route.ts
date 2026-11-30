@@ -6,7 +6,7 @@ const TOKEN = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
 
 function micros(value: string | number) {
   const [whole, fraction = ""] = String(value).split(".");
-  return BigInt(whole || "0") * 1000000n + BigInt((fraction + "000000").slice(0, 6));
+  return BigInt(whole || "0") * BigInt(1000000) + BigInt((fraction + "000000").slice(0, 6));
 }
 
 export async function GET(request: Request) {
