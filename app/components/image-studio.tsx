@@ -56,7 +56,8 @@ export default function ImageStudio() {
       setImage(preview);
       const bytes = Uint8Array.from(atob(data.image), (character) => character.charCodeAt(0));
       const blob = new Blob([bytes], { type: data.mimeType });
-      const path = session.user.id + "/uploads/" + Date.now() + "-generated-image.png";
+      const extension = data.mimeType === "image/jpeg" ? "jpg" : data.mimeType === "image/webp" ? "webp" : "png";
+      const path = session.user.id + "/uploads/" + crypto.randomUUID() + "-generated-image." + extension;
       const { error: storageError } = await supabase.storage.from("nexora-files").upload(path, blob, { contentType: data.mimeType, upsert: false });
       if (storageError) {
         setNotice(`${t.cloudMissing} ${data.model}`);
