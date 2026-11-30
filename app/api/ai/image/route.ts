@@ -28,11 +28,37 @@ async function recordJob(url: string, token: string, anon: string, ownerId: stri
   } catch { /* Return the image even if optional history logging is unavailable. */ }
 }
 
-function readPngDimensions(base64: string): { width: number; height: number } | null {
+function readImageDimensions(base64: string): { width: number; height: number } | null {
   try {
     const bytes = Buffer.from(base64, "base64");
-    if (bytes.length < 24 || bytes.toString("hex", 0, 8) !== "89504e470d0a1a0a") return null;
-    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+    if (bytes.length >= 24 && bytes.toString("hex", 0, 8) === "89504e470d0a1a0a") {
+      const width = bytes.readUInt32BE(16);
+      const height = bytes.readUInt32BE(20);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+
+    // JPEG: walk marker segments and read dimensions from a Start Of Frame marker.
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+    let offset = 2;
+    while (offset + 3 < bytes.length) {
+      if (bytes[offset] !== 0xff) { offset++; continue; }
+      while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+      if (offset >= bytes.length) break;
+      const marker = bytes[offset++];
+      if (marker === 0xd9 || marker === 0xda) break;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > bytes.length) break;
+      const segmentLength = bytes.readUInt16BE(offset);
+      if (segmentLength < 2 || offset + segmentLength > bytes.length) break;
+      if (frameMarkers.has(marker) && segmentLength >= 7) {
+        const height = bytes.readUInt16BE(offset + 3);
+        const width = bytes.readUInt16BE(offset + 5);
+        return width > 0 && height > 0 ? { width, height } : null;
+      }
+      offset += segmentLength;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -166,12 +192,12 @@ export async function POST(request: Request) {
     }
 
     if (!image) return Response.json({ error: "لم يرجع المحرك ملف صورة صالحاً." }, { status: 502 });
-    const dimensions = readPngDimensions(image);
+    const dimensions = readImageDimensions(image);
     if (resolution === "2K" || resolution === "4K") {
       const minimum = resolution === "2K" ? { width: 2048, height: 1152 } : { width: 3840, height: 2160 };
       if (!dimensions || dimensions.width < minimum.width || dimensions.height < minimum.height) {
         return Response.json({
-          error: "المحرك لم يُرجع ملف PNG بالأبعاد المطلوبة فعلياً. لم يتم اعتماد النتيجة وسيتم استرداد النقاط.",
+          error: "المحرك لم يُرجع ملف صورة بالأبعاد المطلوبة فعلياً. لم يتم اعتماد النتيجة وسيتم استرداد النقاط.",
           requestedResolution: resolution,
           actualDimensions: dimensions
         }, { status: 502 });
