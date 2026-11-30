@@ -25,7 +25,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
   return <main className={`nx-studio-page nx-studio-${studio}`} dir="rtl">
     <header className="nx-studio-page-header">
       <Link href="/workspace" className="nx-studio-back"><ArrowRight size={16}/> مساحة العمل</Link>
-      <Link href="/" className="nx-studio-page-brand"><span aria-hidden="true" />NEXORA <i>AI</i></Link>
+      <Link href="/" className="nx-studio-page-brand"><span aria-hidden="true" />NEXORA AI</Link>
       <Link href="/settings" className="nx-studio-settings">الإعدادات</Link>
     </header>
     <div className="nx-studio-page-content">
