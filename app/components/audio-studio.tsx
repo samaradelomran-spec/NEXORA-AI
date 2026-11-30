@@ -48,13 +48,19 @@ export default function AudioStudio() {
       setAudio(preview);
       const bytes = Uint8Array.from(atob(data.audio), (character) => character.charCodeAt(0));
       const blob = new Blob([bytes], { type: data.mimeType });
-      const path = session.user.id + "/uploads/" + Date.now() + (data.mimeType === "audio/wav" ? "-voiceover.wav" : "-voiceover.mp3");
+      const extension = data.mimeType === "audio/wav" ? "wav" : "mp3";
+      const path = session.user.id + "/uploads/" + crypto.randomUUID() + "-voiceover." + extension;
       const { error: storageError } = await supabase.storage.from("nexora-files").upload(path, blob, { contentType: data.mimeType, upsert: false });
-      if (storageError) setNotice(t.cloudMissing);
-      else {
-        const { data: signed } = await supabase.storage.from("nexora-files").createSignedUrl(path, 3600);
-        if (signed?.signedUrl) setAudio(signed.signedUrl);
-        setNotice(t.saved);
+      if (storageError) {
+        setNotice(t.cloudMissing);
+      } else {
+        const { data: signed, error: signedError } = await supabase.storage.from("nexora-files").createSignedUrl(path, 3600);
+        if (signedError || !signed?.signedUrl) {
+          setNotice(t.cloudMissing);
+        } else {
+          setAudio(signed.signedUrl);
+          setNotice(t.saved);
+        }
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t.genericAudio);
