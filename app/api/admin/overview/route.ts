@@ -1,3 +1,4 @@
+import { isNexoraOwner } from "../../../../lib/server/admin-auth";
 export const dynamic = "force-dynamic";
 
 async function currentUser(request: Request) {
@@ -17,8 +18,7 @@ async function currentUser(request: Request) {
 export async function GET(request: Request) {
   const user = await currentUser(request);
   if (!user?.email) return Response.json({ error: "سجّل الدخول أولاً." }, { status: 401 });
-  const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
-  if (!admins.includes(user.email.toLowerCase())) return Response.json({ error: "هذه الصفحة مخصصة للمسؤولين فقط." }, { status: 403 });
+  if (!isNexoraOwner(user.email)) return Response.json({ error: "هذه الصفحة مخصصة لمالك المنصة فقط." }, { status: 403 });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
