@@ -1390,3 +1390,8 @@ html,body{background:#07090e;color:#edf1f7}
  .nx-prompt-panel{padding:16px!important}
 }
 @media(max-width:420px){.nx-studio-grid{grid-template-columns:1fr!important}.nx-topbar-actions .nx-language-select{font-size:9px}.nx-brand b{font-size:13px!important}}
+
+.nx-shell[dir="rtl"] .nx-topbar{direction:rtl!important}
+.nx-shell[dir="rtl"] .nx-topbar-start{direction:rtl!important}
+.nx-shell[dir="rtl"] .nx-topbar-actions{direction:ltr!important}
+.nx-shell[dir="ltr"] .nx-topbar{direction:ltr!important}
