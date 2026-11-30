@@ -42,8 +42,8 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
     video: [
       ["fal", ["FAL_KEY", "FAL_VIDEO_MODEL"]],
       ["runway", ["RUNWAY_API_KEY", "RUNWAY_VIDEO_MODEL"]],
-      ["luma", ["LUMA_API_KEY", "LUMA_VIDEO_MODEL"]],
       ["kling", ["KLING_API_KEY"]],
+      ["luma", ["LUMA_API_KEY", "LUMA_VIDEO_MODEL"]],
       ["google", ["GOOGLE_AI_API_KEY", "GEMINI_VIDEO_MODEL"]],
       ["google", ["GEMINI_API_KEY", "GEMINI_VIDEO_MODEL"]]
     ],
@@ -58,7 +58,41 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
       ["assemblyai", ["ASSEMBLYAI_API_KEY"]]
     ]
   };
-  return candidates[task].find(([, keys]) => keys.every(configured))?.[0] ?? null;
+  let ordered = candidates[task];
+  if (task === "image") {
+    const resolution = String(body?.resolution || "1080p");
+    if (resolution === "2K" || resolution === "4K") {
+      const geminiHighRes = /gemini-(?:3\.1-flash-image|3-pro-image|nano-banana-2\.1)/.test(process.env.GEMINI_IMAGE_MODEL || "");
+      const openAIHighRes = /^gpt-image-2(?:$|-)|^gpt-image-2\.5-(?:sunburst|flare)(?:$|-)|^gpt-image-2\.6-(?:sunburst|flare)(?:$|-)/.test(process.env.OPENAI_IMAGE_MODEL || "");
+      ordered = ordered.filter(([id]) =>
+        (id === "google" && geminiHighRes) ||
+        (id === "openai" && openAIHighRes) ||
+        (id === "fal" && resolution === "2K")
+      );
+      const priority = resolution === "4K" ? ["google", "openai"] : ["google", "openai", "fal"];
+      ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    }
+  }
+  if (task === "video") {
+    const resolution = String(body?.resolution || "720p");
+    if (resolution === "4K") {
+      ordered = ordered.filter(([id]) =>
+        (id === "runway" && process.env.RUNWAY_VIDEO_MODEL === "seedance2_5") ||
+        id === "google" ||
+        id === "kling" ||
+        (id === "fal" && process.env.FAL_VIDEO_SUPPORTS_4K === "true")
+      );
+      const priority = ["runway", "google", "kling", "fal"];
+      ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    } else if (resolution === "2K") {
+      ordered = ordered.filter(([id]) => id === "fal");
+      const priority = ["fal"];
+      ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
+    } else if (resolution === "1080p") {
+      ordered = ordered.filter(([id]) => id !== "runway" || process.env.RUNWAY_VIDEO_MODEL === "seedance2_5");
+    }
+  }
+  return ordered.find(([, keys]) => keys.every(configured))?.[0] ?? null;
 }
 
 export async function POST(request: NextRequest) {
@@ -87,8 +121,12 @@ export async function POST(request: NextRequest) {
   const kind = typeof body?.kind === "string" ? body.kind : typeof form?.get("kind") === "string" ? String(form.get("kind")) : null;
   const provider = !requested || requested === "auto" ? choose(task, body, kind) : requested;
   if (!provider) {
+    const resolution = typeof body?.resolution === "string" ? body.resolution : "";
+    const needsResolutionSupport = ["2K", "4K"].includes(resolution) && ["image", "video"].includes(task);
     return Response.json({
-      error: "لا يوجد مزوّد مهيأ لهذه المهمة. أضف مفاتيح API ومعرّفات النماذج المطلوبة في إعدادات الخادم.",
+      error: needsResolutionSupport
+        ? "لا يوجد محرك مهيأ يدعم الدقة المطلوبة (" + resolution + "). اختر محركاً ونموذجاً يدعمان هذا الحجم، أو جرّب الوضع القياسي."
+        : "لا يوجد مزوّد مهيأ لهذه المهمة. أضف مفاتيح API ومعرّفات النماذج المطلوبة في إعدادات الخادم.",
       task,
       setup: true
     }, { status: 503 });

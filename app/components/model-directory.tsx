@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useNexoraLocale } from "../../lib/use-nexora-locale";
 import Link from "next/link";
 import { ArrowLeft, AudioLines, Bot, CheckCircle2, Clapperboard, Code2, Film, Gamepad2, Image as ImageIcon, Layers3, Search, ShieldCheck, Video } from "lucide-react";
 
@@ -40,18 +41,26 @@ const engines = [
 ] as const;
 
 const categories: { id: Category; label: string; icon: typeof Bot }[] = [
-  { id: "all", label: "كل المحركات", icon: Bot },
-  { id: "coding", label: "البرمجة والتكويد", icon: Code2 },
-  { id: "software", label: "البرامج والأنظمة", icon: Layers3 },
-  { id: "webapps", label: "المواقع والتطبيقات", icon: Code2 },
-  { id: "games", label: "الألعاب", icon: Gamepad2 },
-  { id: "cinema", label: "السينما والأفلام", icon: Clapperboard },
-  { id: "series", label: "المسلسلات", icon: Film },
-  { id: "video", label: "الفيديو", icon: Video },
-  { id: "image", label: "الصور", icon: ImageIcon },
-  { id: "audio", label: "الصوت", icon: AudioLines },
-  { id: "assistant", label: "المساعد الذكي", icon: Bot }
+  { id: "all", label: "all", icon: Bot },
+  { id: "coding", label: "coding", icon: Code2 },
+  { id: "software", label: "software", icon: Layers3 },
+  { id: "webapps", label: "webapps", icon: Code2 },
+  { id: "games", label: "games", icon: Gamepad2 },
+  { id: "cinema", label: "cinema", icon: Clapperboard },
+  { id: "series", label: "series", icon: Film },
+  { id: "video", label: "video", icon: Video },
+  { id: "image", label: "image", icon: ImageIcon },
+  { id: "audio", label: "audio", icon: AudioLines },
+  { id: "assistant", label: "assistant", icon: Bot }
 ];
+
+const directoryWords = {
+ en:{back:"Back to workspace",kicker:"AI ECOSYSTEM",title:"Model directory",intro:"25 engines across 10 independent specialties. Each engine has a dedicated API connector.",noticeTitle:"Transparent connection status",notice:"A ready connector means the code integration exists. An engine is not shown as operational until its key is added and a real test succeeds.",engines:"Engines in the roadmap",specialties:"Independent specialties",resolution:"Depends on model support",search:"Search engines...",configuredTest:"Key present · real test required",keyOnly:"Key present · connector inactive",connectorOnly:"Connector ready · add key",unlinked:"Not connected",env:"Environment variable:",empty:"No matching engines found.",foot:"Each specialty has dedicated engines. Actual availability depends on provider keys, account access, and successful tests.",all:"All engines",coding:"Coding",software:"Software & systems",webapps:"Websites & apps",games:"Games",cinema:"Cinema & film",series:"Series",video:"Video",image:"Images",audio:"Audio",assistant:"AI assistant"},
+ ar:{back:"العودة لمساحة العمل",kicker:"منظومة الذكاء الاصطناعي",title:"مكتبة المحركات",intro:"25 محركاً موزعاً على 10 تخصصات مستقلة؛ لكل محرك موصل API محدد.",noticeTitle:"حالة الربط بشفافية",notice:"الموصل الجاهز يعني أن التكامل البرمجي موجود. لا نعرض المحرك على أنه يعمل قبل إضافة المفتاح وإجراء اختبار فعلي ناجح.",engines:"محركاً ضمن الخطة",specialties:"تخصصات مستقلة",resolution:"حسب دعم كل نموذج",search:"ابحث عن محرك...",configuredTest:"المفتاح موجود · يحتاج اختبار فعلي",keyOnly:"المفتاح موجود · الموصل غير مفعّل",connectorOnly:"الموصل جاهز · أضف المفتاح",unlinked:"غير مربوط",env:"متغير الربط:",empty:"ما لقينا محركاً مطابقاً لبحثك.",foot:"كل تخصص له محركاته المستقلة؛ توفر الخدمة الفعلي يعتمد على مفاتيح المزودين وإتاحتها واختبارها.",all:"كل المحركات",coding:"البرمجة والتكويد",software:"البرامج والأنظمة",webapps:"المواقع والتطبيقات",games:"الألعاب",cinema:"السينما والأفلام",series:"المسلسلات",video:"الفيديو",image:"الصور",audio:"الصوت",assistant:"المساعد الذكي"},
+ fr:{back:"Retour à l’espace de travail",kicker:"ÉCOSYSTÈME IA",title:"Répertoire des modèles",intro:"25 moteurs répartis dans 10 spécialités indépendantes, chacun avec son connecteur API.",noticeTitle:"État de connexion transparent",notice:"Un connecteur prêt signifie que l’intégration logicielle existe. Un moteur n’est pas présenté comme opérationnel avant l’ajout de sa clé et la réussite d’un test réel.",engines:"Moteurs prévus",specialties:"Spécialités indépendantes",resolution:"Selon le modèle",search:"Rechercher un moteur...",configuredTest:"Clé présente · test réel requis",keyOnly:"Clé présente · connecteur inactif",connectorOnly:"Connecteur prêt · ajouter une clé",unlinked:"Non connecté",env:"Variable d’environnement :",empty:"Aucun moteur correspondant.",foot:"Chaque spécialité dispose de moteurs dédiés. La disponibilité dépend des clés, des droits du compte fournisseur et des tests réussis.",all:"Tous les moteurs",coding:"Programmation",software:"Logiciels et systèmes",webapps:"Sites et applications",games:"Jeux",cinema:"Cinéma et films",series:"Séries",video:"Vidéo",image:"Images",audio:"Audio",assistant:"Assistant IA"},
+ es:{back:"Volver al espacio de trabajo",kicker:"ECOSISTEMA DE IA",title:"Directorio de modelos",intro:"25 motores en 10 especialidades independientes, cada uno con su conector API.",noticeTitle:"Estado de conexión transparente",notice:"Un conector listo significa que existe la integración de código. No se muestra un motor como operativo hasta añadir su clave y superar una prueba real.",engines:"Motores previstos",specialties:"Especialidades independientes",resolution:"Según el modelo",search:"Buscar motores...",configuredTest:"Clave presente · requiere prueba real",keyOnly:"Clave presente · conector inactivo",connectorOnly:"Conector listo · añade la clave",unlinked:"Sin conexión",env:"Variable de entorno:",empty:"No se encontraron motores.",foot:"Cada especialidad tiene motores dedicados. La disponibilidad depende de las claves, los permisos de la cuenta y las pruebas satisfactorias.",all:"Todos los motores",coding:"Programación",software:"Software y sistemas",webapps:"Webs y aplicaciones",games:"Juegos",cinema:"Cine y películas",series:"Series",video:"Vídeo",image:"Imágenes",audio:"Audio",assistant:"Asistente de IA"},
+ de:{back:"Zurück zum Arbeitsbereich",kicker:"KI-ÖKOSYSTEM",title:"Modellverzeichnis",intro:"25 Engines in 10 unabhängigen Fachbereichen, jeweils mit eigenem API-Connector.",noticeTitle:"Transparenter Verbindungsstatus",notice:"Ein bereiter Connector bedeutet, dass die Code-Integration vorhanden ist. Eine Engine gilt erst nach Schlüsselkonfiguration und erfolgreichem Live-Test als betriebsbereit.",engines:"Engines im Plan",specialties:"Unabhängige Fachbereiche",resolution:"Abhängig vom Modell",search:"Engines suchen...",configuredTest:"Schlüssel vorhanden · Live-Test erforderlich",keyOnly:"Schlüssel vorhanden · Connector inaktiv",connectorOnly:"Connector bereit · Schlüssel hinzufügen",unlinked:"Nicht verbunden",env:"Umgebungsvariable:",empty:"Keine passenden Engines gefunden.",foot:"Jeder Fachbereich hat eigene Engines. Die Verfügbarkeit hängt von Anbieterschlüsseln, Kontoberechtigungen und erfolgreichen Tests ab.",all:"Alle Engines",coding:"Programmierung",software:"Software und Systeme",webapps:"Websites und Apps",games:"Spiele",cinema:"Kino und Film",series:"Serien",video:"Video",image:"Bilder",audio:"Audio",assistant:"KI-Assistent"}
+} as const;
 
 function iconFor(category: string) {
   if (["coding", "software", "webapps"].includes(category)) return <Code2 size={20} />;
@@ -65,6 +74,8 @@ function iconFor(category: string) {
 }
 
 export default function ModelDirectory() {
+  const { locale, isRtl } = useNexoraLocale();
+  const t = directoryWords[locale];
   const [category, setCategory] = useState<Category>("all");
   const [query, setQuery] = useState("");
   const [configured, setConfigured] = useState<Record<string, boolean>>({});
@@ -85,14 +96,14 @@ export default function ModelDirectory() {
     (engine.name.toLowerCase().includes(query.toLowerCase()) || engine.tasks.includes(query) || engine.detail.includes(query))
   ), [category, query]);
 
-  return <main className="portal-shell">
-    <header className="portal-top"><Link href="/" className="portal-back"><ArrowLeft size={16} /> العودة لمساحة العمل</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
+  return <main className="portal-shell" dir={isRtl ? "rtl" : "ltr"} lang={locale}>
+    <header className="portal-top"><Link href="/workspace" className="portal-back"><ArrowLeft size={16} /> {t.back}</Link><span className="portal-brand">NEXORA <b>AI</b></span></header>
     <section className="portal-content">
-      <div className="portal-heading"><div><span className="section-kicker">منظومة الذكاء الاصطناعي</span><h1>مكتبة المحركات</h1><p>25 محركاً موزعاً على 10 تخصصات مستقلة؛ كل محرك مرتبط بموصل API محدد.</p></div><span className="portal-heading-icon"><Bot size={25} /></span></div>
-      <div className="engine-notice"><ShieldCheck size={19} /><div><b>حالة الربط بشفافية</b><p>الموصل الجاهز يعني أن التكامل البرمجي موجود. لا نعرض المحرك على أنه يعمل قبل إضافة المفتاح وإجراء اختبار فعلي ناجح.</p></div></div>
-      <div className="engine-stats"><div><strong>{engines.length}</strong><span>محركاً ضمن الخطة</span></div><div><strong>10</strong><span>تخصصات مستقلة</span></div><div><strong>2K / 4K</strong><span>حسب دعم كل نموذج</span></div></div>
-      <div className="engine-tools"><div className="engine-tabs">{categories.map((item) => { const Icon = item.icon; return <button key={item.id} onClick={() => setCategory(item.id)} className={category === item.id ? "engine-tab active" : "engine-tab"}><Icon size={15} />{item.label}</button>; })}</div><label className="engine-search"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث عن محرك..." /></label></div>
-      <div className="engine-grid">{visible.map((engine) => <article className="engine-card" key={engine.name}><div className="engine-card-top"><span className="engine-avatar">{iconFor(engine.category)}</span><span className={configured[engine.providerId] ? "engine-status engine-configured" : integrated[engine.providerId] ? "engine-status engine-integrated" : "engine-status"}><i />{configured[engine.providerId] && integrated[engine.providerId] ? "المفتاح موجود · يحتاج اختبار فعلي" : configured[engine.providerId] ? "المفتاح موجود · الموصل غير مفعّل" : integrated[engine.providerId] ? "الموصل جاهز · أضف المفتاح" : "غير مربوط"}</span></div><h2>{engine.name}</h2><b className="engine-task">{engine.tasks}</b><p>{engine.detail}</p><div className="engine-key">متغير الربط: <code>{engine.key}</code></div></article>)}</div>
+      <div className="portal-heading"><div><span className="section-kicker">{t.kicker}</span><h1>{t.title}</h1><p>{t.intro}</p></div><span className="portal-heading-icon"><Bot size={25} /></span></div>
+      <div className="engine-notice"><ShieldCheck size={19} /><div><b>{t.noticeTitle}</b><p>{t.notice}</p></div></div>
+      <div className="engine-stats"><div><strong>{engines.length}</strong><span>{t.engines}</span></div><div><strong>10</strong><span>{t.specialties}</span></div><div><strong>2K / 4K</strong><span>{t.resolution}</span></div></div>
+      <div className="engine-tools"><div className="engine-tabs">{categories.map((item) => { const Icon = item.icon; return <button key={item.id} onClick={() => setCategory(item.id)} className={category === item.id ? "engine-tab active" : "engine-tab"}><Icon size={15} />{t[item.id]}</button>; })}</div><label className="engine-search"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} /></label></div>
+      <div className="engine-grid">{visible.map((engine) => <article className="engine-card" key={engine.name}><div className="engine-card-top"><span className="engine-avatar">{iconFor(engine.category)}</span><span className={configured[engine.providerId] ? "engine-status engine-configured" : integrated[engine.providerId] ? "engine-status engine-integrated" : "engine-status"}><i />{configured[engine.providerId] && integrated[engine.providerId] ? "المفتاح موجود · يحتاج اختبار فعلي" : configured[engine.providerId] ? "المفتاح موجود · الموصل غير مفعّل" : integrated[engine.providerId] ? "الموصل جاهز · أضف المفتاح" : "غير مربوط"}</span></div><h2>{engine.name}</h2><b className="engine-task">{engine.tasks}</b><p>{engine.detail}</p><div className="engine-key">{t.env} <code>{engine.key}</code></div></article>)}</div>
       {visible.length === 0 && <p className="engine-empty">ما لقينا محركاً مطابقاً لبحثك.</p>}
       <div className="engine-foot"><CheckCircle2 size={17} /><span>كل تخصص له محركاته المستقلة؛ توفر الخدمة الفعلي يعتمد على مفاتيح المزودين وإتاحتها واختبارها.</span></div>
     </section>

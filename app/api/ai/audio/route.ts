@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { checkDailyGenerationLimit } from "../../../../lib/server/generation-jobs";
-import { ensureCreditBalance, chargeCredits, CREDIT_COSTS } from "../../../../lib/server/credits";
+import { ensureCreditBalance, chargeCredits, refundCredits, CREDIT_COSTS } from "../../../../lib/server/credits";
 
 export const maxDuration = 90;
 
@@ -8,7 +9,7 @@ async function getUser(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
-  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store" });
+  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(12000) });
   if (!response.ok) return null;
   return { user: await response.json() as { id: string; email?: string }, token, url, anon };
 }
@@ -19,7 +20,7 @@ async function recordJob(url: string, token: string, anon: string, ownerId: stri
       method: "POST",
       headers: { apikey: anon, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ owner_id: ownerId, service_type: "audio", prompt, status: "completed", result: { provider, model } }),
-      cache: "no-store"
+      cache: "no-store", signal: AbortSignal.timeout(12000)
     });
   } catch { /* Keep generated audio available if history logging is unavailable. */ }
 }
@@ -50,6 +51,8 @@ function pcmToWav(pcm: Buffer) {
 export async function POST(request: Request) {
   const auth = await getUser(request);
   if (!auth) return Response.json({ error: "سجّل الدخول أولاً لإنشاء الصوت." }, { status: 401 });
+  let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
+  let generationSucceeded = false;
 
   try {
     const body = await request.json() as { text?: string; provider?: string; voice?: string };
@@ -61,6 +64,11 @@ export async function POST(request: Request) {
     const creditAmount = CREDIT_COSTS.audio;
     const creditCheck = await ensureCreditBalance({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount });
     if (!creditCheck.ok) return Response.json({ error: creditCheck.error }, { status: creditCheck.status });
+    const operationId = randomUUID();
+    const creditMetadata = { provider };
+    const reserved = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تحويل النص إلى صوت", idempotencyKey: operationId, metadata: creditMetadata });
+    if (!reserved.ok) return Response.json({ error: reserved.error }, { status: reserved.status });
+    reservation = { url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
 
     let audio: Buffer;
     let mimeType: string;
@@ -107,11 +115,18 @@ export async function POST(request: Request) {
     }
 
     if (!audio.length) return Response.json({ error: "عاد محرك الصوت بملف فارغ." }, { status: 502 });
-    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "تحويل النص إلى صوت", metadata: { provider, model } });
-    if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
     await recordJob(auth.url, auth.token, auth.anon, auth.user.id, text, provider, model);
+    generationSucceeded = true;
     return Response.json({ audio: audio.toString("base64"), mimeType, model, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "انتهت مهلة إنشاء الصوت أو حدث خطأ غير متوقع." }, { status: 500 });
+  } finally {
+    if (reservation && !generationSucceeded) {
+      await refundCredits({
+        url: reservation.url, ownerId: reservation.ownerId, email: reservation.email,
+        amount: reservation.amount, description: "استرداد نقاط إنشاء صوت لم يكتمل",
+        idempotencyKey: "failed-" + reservation.idempotencyKey, metadata: reservation.metadata
+      });
+    }
   }
 }

@@ -1,7 +1,7 @@
 import { checkDailyGenerationLimit } from "../../../../lib/server/generation-jobs";
-import { ensureCreditBalance, chargeCredits, CREDIT_COSTS } from "../../../../lib/server/credits";
+import { ensureCreditBalance, chargeCredits, refundCredits, CREDIT_COSTS } from "../../../../lib/server/credits";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export const maxDuration = 120;
 
@@ -11,7 +11,7 @@ async function authenticatedUser(request: Request) {
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
   const response = await fetch(url + "/auth/v1/user", {
-    headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store"
+    headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) return null;
   return { user: await response.json() as { id: string; email?: string }, token, url, anon };
@@ -23,12 +23,50 @@ async function recordJob(url: string, token: string, anon: string, ownerId: stri
       method: "POST",
       headers: { apikey: anon, Authorization: "Bearer " + token, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ owner_id: ownerId, service_type: "image", prompt, status: "completed", result: { provider, model, resolution } }),
-      cache: "no-store"
+      cache: "no-store", signal: AbortSignal.timeout(12000)
     });
   } catch { /* Return the image even if optional history logging is unavailable. */ }
 }
 
+function readImageDimensions(base64: string): { width: number; height: number } | null {
+  try {
+    const bytes = Buffer.from(base64, "base64");
+    if (bytes.length >= 24 && bytes.toString("hex", 0, 8) === "89504e470d0a1a0a") {
+      const width = bytes.readUInt32BE(16);
+      const height = bytes.readUInt32BE(20);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+
+    // JPEG: walk marker segments and read dimensions from a Start Of Frame marker.
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+    let offset = 2;
+    while (offset + 3 < bytes.length) {
+      if (bytes[offset] !== 0xff) { offset++; continue; }
+      while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+      if (offset >= bytes.length) break;
+      const marker = bytes[offset++];
+      if (marker === 0xd9 || marker === 0xda) break;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > bytes.length) break;
+      const segmentLength = bytes.readUInt16BE(offset);
+      if (segmentLength < 2 || offset + segmentLength > bytes.length) break;
+      if (frameMarkers.has(marker) && segmentLength >= 7) {
+        const height = bytes.readUInt16BE(offset + 3);
+        const width = bytes.readUInt16BE(offset + 5);
+        return width > 0 && height > 0 ? { width, height } : null;
+      }
+      offset += segmentLength;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
+  let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
+  let generationSucceeded = false;
   try {
     const auth = await authenticatedUser(request);
     if (!auth) return Response.json({ error: "سجّل الدخول أولاً لإنشاء الصور." }, { status: 401 });
@@ -39,12 +77,18 @@ export async function POST(request: Request) {
     const provider = (["google", "openai", "stability", "fal"].includes(body.provider || "") ? body.provider : "openai") as "google" | "openai" | "stability" | "fal";
     const usage = await checkDailyGenerationLimit({ url: auth.url, anon: auth.anon, token: auth.token, ownerId: auth.user.id, serviceType: "image" });
     if (!usage.allowed) return Response.json({ error: usage.reason === "limit" ? "وصلت إلى حدك اليومي (" + usage.limit + " عملية). جرّب غداً أو انتقل إلى Pro." : "تعذر التحقق من حد الاستخدام. حاول بعد قليل." }, { status: usage.reason === "limit" ? 429 : 503 });
+    if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية المتقدم متاح لخطة Pro." }, { status: 403 });
+    if (resolution === "4K" && (provider === "stability" || provider === "fal")) return Response.json({ error: "هذا المحرك لا يضمن 4K. اختر Gemini أو OpenAI لاستهداف 4K." }, { status: 400 });
+    if (body.realismBoost) prompt += "\n\nEnhance photorealism: physically accurate lighting and materials, natural skin and fine texture detail where relevant, realistic depth and optics, coherent shadows, subtle imperfections, lifelike color response. Preserve the requested subject and composition; avoid artificial-looking overprocessing.";
+
     const creditAmount = CREDIT_COSTS.image;
     const creditCheck = await ensureCreditBalance({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount });
     if (!creditCheck.ok) return Response.json({ error: creditCheck.error }, { status: creditCheck.status });
-    if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية المتقدم متاح لخطة Pro." }, { status: 403 });
-    if (body.realismBoost) prompt += "\n\nEnhance photorealism: physically accurate lighting and materials, natural skin and fine texture detail where relevant, realistic depth and optics, coherent shadows, subtle imperfections, lifelike color response. Preserve the requested subject and composition; avoid artificial-looking overprocessing.";
-    if (resolution === "4K" && (provider === "stability" || provider === "fal")) return Response.json({ error: "هذا المحرك لا يضمن 4K. اختر Gemini أو OpenAI لاستهداف 4K." }, { status: 400 });
+    const operationId = randomUUID();
+    const creditMetadata = { provider, resolution };
+    const reserved = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء صورة", idempotencyKey: operationId, metadata: creditMetadata });
+    if (!reserved.ok) return Response.json({ error: reserved.error }, { status: reserved.status });
+    reservation = { url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, idempotencyKey: operationId, metadata: creditMetadata };
 
     let image = "";
     let mimeType = "image/png";
@@ -55,6 +99,8 @@ export async function POST(request: Request) {
       if (!key) return Response.json({ error: "Gemini Image غير مربوط. أضف GOOGLE_AI_API_KEY في إعدادات الخادم." }, { status: 503 });
       model = process.env.GEMINI_IMAGE_MODEL || "";
       if (!model.trim()) return Response.json({ error: "أضف GEMINI_IMAGE_MODEL من النماذج المتاحة في حسابك." }, { status: 503 });
+      const supportsHighResolution = /gemini-(?:3\.1-flash-image|3-pro-image|nano-banana-2\.1)/.test(model);
+      if ((resolution === "2K" || resolution === "4K") && !supportsHighResolution) return Response.json({ error: "نموذج Gemini المحدد لا يعلن دعم 2K و4K. اختر نموذج Gemini Image يدعم هذه الأحجام أو استخدم الوضع القياسي." }, { status: 400 });
       const imageSize = resolution === "1080p" ? "1K" : resolution;
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
@@ -130,6 +176,8 @@ export async function POST(request: Request) {
       if (!key) return Response.json({ error: "OpenAI Images غير مربوط. أضف OPENAI_API_KEY في إعدادات الخادم." }, { status: 503 });
       model = process.env.OPENAI_IMAGE_MODEL || "";
       if (!model.trim()) return Response.json({ error: "أضف OPENAI_IMAGE_MODEL من النماذج المتاحة في حسابك." }, { status: 503 });
+      const supportsCustomSizes = /^gpt-image-2(?:$|-)|^gpt-image-2\.5-(?:sunburst|flare)(?:$|-)|^gpt-image-2\.6-(?:sunburst|flare)(?:$|-)/.test(model);
+      if ((resolution === "2K" || resolution === "4K") && !supportsCustomSizes) return Response.json({ error: "النموذج المحدد لا يدعم أحجام 2K و4K المخصصة. استخدم نموذج GPT Image 2 أو 2.5/2.6، أو اختر Gemini Image." }, { status: 400 });
       const sizes: Record<string, string> = { "1080p": "1536x1024", "2K": "2560x1440", "4K": "3840x2160" };
       const safetyIdentifier = createHash("sha256").update(auth.user.id).digest("hex");
       const response = await fetch("https://api.openai.com/v1/images/generations", {
@@ -145,11 +193,30 @@ export async function POST(request: Request) {
     }
 
     if (!image) return Response.json({ error: "لم يرجع المحرك ملف صورة صالحاً." }, { status: 502 });
-    const charge = await chargeCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: creditAmount, description: "إنشاء صورة", metadata: { provider, model, resolution } });
-    if (!charge.ok) return Response.json({ error: charge.error }, { status: charge.status });
-    await recordJob(auth.url, auth.token, auth.anon, auth.user.id, prompt, provider, model, resolution);
-    return Response.json({ image, mimeType, resolution: provider === "stability" ? "model-default" : resolution, model, provider }, { headers: { "Cache-Control": "no-store" } });
+    const dimensions = readImageDimensions(image);
+    if (resolution === "2K" || resolution === "4K") {
+      const minimum = resolution === "2K" ? { width: 2048, height: 1152 } : { width: 3840, height: 2160 };
+      if (!dimensions || dimensions.width < minimum.width || dimensions.height < minimum.height) {
+        return Response.json({
+          error: "المحرك لم يُرجع ملف صورة بالأبعاد المطلوبة فعلياً. لم يتم اعتماد النتيجة وسيتم استرداد النقاط.",
+          requestedResolution: resolution,
+          actualDimensions: dimensions
+        }, { status: 502 });
+      }
+    }
+    const outputResolution = dimensions ? dimensions.width + "x" + dimensions.height : provider === "stability" ? "model-default" : provider === "openai" && resolution === "1080p" ? "1536x1024" : resolution;
+    await recordJob(auth.url, auth.token, auth.anon, auth.user.id, prompt, provider, model, outputResolution);
+    generationSucceeded = true;
+    return Response.json({ image, mimeType, resolution: outputResolution, requestedResolution: resolution, width: dimensions?.width ?? null, height: dimensions?.height ?? null, model, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "انتهت مهلة إنشاء الصورة أو حدث خطأ غير متوقع. حاول مرة أخرى." }, { status: 500 });
+  } finally {
+    if (reservation && !generationSucceeded) {
+      await refundCredits({
+        url: reservation.url, ownerId: reservation.ownerId, email: reservation.email,
+        amount: reservation.amount, description: "استرداد نقاط إنشاء صورة لم تكتمل",
+        idempotencyKey: "failed-" + reservation.idempotencyKey, metadata: reservation.metadata
+      });
+    }
   }
 }

@@ -3,9 +3,13 @@ async function getUser(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!token || !url || !anon) return null;
-  const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store" });
-  if (!response.ok) return null;
-  return await response.json() as { id: string; email?: string };
+  try {
+    const response = await fetch(url + "/auth/v1/user", { headers: { apikey: anon, Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    return await response.json() as { id: string; email?: string };
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request: Request) {
@@ -17,7 +21,8 @@ export async function POST(request: Request) {
     try {
       const current = await fetch(supabaseUrl + "/rest/v1/subscriptions?owner_id=eq." + user.id + "&select=plan,status&limit=1", {
         headers: { apikey: anon, Authorization: request.headers.get("authorization") || "" },
-        cache: "no-store"
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000)
       });
       if (!current.ok) return Response.json({ error: "تعذر التحقق من اشتراكك الحالي. حاول بعد قليل." }, { status: 502 });
       const rows = await current.json();
@@ -51,7 +56,8 @@ export async function POST(request: Request) {
       method: "POST",
       headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded" },
       body: form,
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000)
     });
     const data = await response.json();
     if (!response.ok || !data.url) return Response.json({ error: "تعذر إنشاء صفحة الدفع. تحقق من إعداد منتج Pro ومعرّف السعر في Stripe." }, { status: 502 });

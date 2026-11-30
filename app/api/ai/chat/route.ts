@@ -1,5 +1,6 @@
-import { checkDailyGenerationLimit } from "../../../../lib/server/generation-jobs";
-import { ensureCreditBalance, chargeCredits, studioCreditCost } from "../../../../lib/server/credits";
+import { createHash, randomUUID } from "node:crypto";
+import { checkDailyGenerationLimit, reserveGenerationJob } from "../../../../lib/server/generation-jobs";
+import { chargeCredits, refundCredits, studioCreditCost } from "../../../../lib/server/credits";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type Provider = "openai" | "anthropic" | "google" | "mistral" | "deepseek" | "groq" | "xai" | "cohere" | "together" | "fireworks";
@@ -13,23 +14,26 @@ async function getAuthenticatedUser(request: Request) {
   if (!token || !url || !anon) return null;
   const response = await fetch(`${url}/auth/v1/user`, {
     headers: { apikey: anon, Authorization: `Bearer ${token}` },
-    cache: "no-store"
+    cache: "no-store", signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) return null;
   const user = await response.json() as { id: string; email?: string };
   return { ...user, token, url, anon };
 }
 
-async function recordJob(user: { id: string; token: string; url: string; anon: string }, serviceType: string, prompt: string, result: Record<string, unknown>) {
+async function updateGenerationJob(user: { id: string; url: string }, jobId: string, status: "completed" | "failed", result: Record<string, unknown> = {}): Promise<boolean> {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return false;
   try {
-    await fetch(user.url + "/rest/v1/generation_jobs", {
-      method: "POST",
-      headers: { apikey: user.anon, Authorization: "Bearer " + user.token, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ owner_id: user.id, service_type: serviceType, prompt, status: "completed", result }),
-      cache: "no-store"
+    const response = await fetch(user.url + "/rest/v1/generation_jobs?id=eq." + encodeURIComponent(jobId) + "&owner_id=eq." + encodeURIComponent(user.id), {
+      method: "PATCH",
+      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ status, result }),
+      cache: "no-store", signal: AbortSignal.timeout(12000)
     });
+    return response.ok;
   } catch {
-    // Generation output remains available if optional history logging fails.
+    return false;
   }
 }
 
@@ -49,11 +53,19 @@ function extractGoogle(data: any) {
 }
 
 export async function POST(request: Request) {
+  let reservation: { url: string; ownerId: string; email?: string; amount: number; idempotencyKey: string; metadata: Record<string, unknown> } | null = null;
+  let generationSucceeded = false;
+  let generationJobId: string | null = null;
+  let generationUser: { id: string; token: string; url: string; anon: string } | null = null;
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return json({ error: "سجّل الدخول أولاً حتى تستخدم المساعد الذكي." }, 401);
+    generationUser = user;
 
-    const body = await request.json() as { provider?: Provider; messages?: ChatMessage[]; studio?: string };
+    const body = await request.json() as { provider?: Provider; messages?: ChatMessage[]; studio?: string; idempotencyKey?: string };
+    if (body.idempotencyKey !== undefined && (typeof body.idempotencyKey !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.idempotencyKey))) {
+      return json({ error: "معرّف الطلب غير صالح." }, 400);
+    }
     const provider = body.provider;
     const messages = body.messages;
     const studio = ["coding", "software", "web", "games", "cinema", "series"].includes(body.studio || "") ? body.studio! : "assistant";
@@ -73,11 +85,50 @@ export async function POST(request: Request) {
     if (safeMessages[safeMessages.length - 1]?.role !== "user") {
       return json({ error: "آخر رسالة يجب أن تكون من المستخدم." }, 400);
     }
-    const usage = await checkDailyGenerationLimit({ url: user.url, anon: user.anon, token: user.token, ownerId: user.id, serviceType: studio });
+    const operationId = body.idempotencyKey || randomUUID();
+    const usage = await checkDailyGenerationLimit({ url: user.url, anon: user.anon, token: user.token, ownerId: user.id, serviceType: studio, requestId: operationId });
     if (!usage.allowed) return json({ error: usage.reason === "limit" ? "وصلت إلى حدك اليومي (" + usage.limit + " عملية). جرّب غداً أو انتقل إلى Pro." : "تعذر التحقق من حد الاستخدام. حاول بعد قليل." }, usage.reason === "limit" ? 429 : 503);
     const creditAmount = studioCreditCost(studio);
-    const creditCheck = await ensureCreditBalance({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount });
-    if (!creditCheck.ok) return json({ error: creditCheck.error }, creditCheck.status);
+    const lastPrompt = safeMessages[safeMessages.length - 1].content;
+    const promptFingerprint = createHash("sha256").update(studio + ":" + lastPrompt).digest("hex");
+    const creditIdempotencyKey = user.id + ":" + operationId + ":" + promptFingerprint;
+    const creditMetadata = { provider, studio, request_id: operationId };
+    const reserved = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, idempotencyKey: creditIdempotencyKey, metadata: creditMetadata });
+    if (!reserved.ok) return json({ error: reserved.error }, reserved.status);
+    reservation = { url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, idempotencyKey: creditIdempotencyKey, metadata: creditMetadata };
+
+    const jobReservation = await reserveGenerationJob({
+      url: user.url,
+      ownerId: user.id,
+      serviceType: studio,
+      prompt: lastPrompt,
+      dailyLimit: usage.limit,
+      requestId: operationId
+    });
+    if (!jobReservation.ok) {
+      const message = jobReservation.reason === "limit"
+        ? "وصلت إلى حدك اليومي (" + jobReservation.limit + " عملية). جرّب غداً أو انتقل إلى Pro."
+        : "تعذر تسجيل عملية التوليد. لم يبدأ المحرك، وستتم إعادة النقاط تلقائياً.";
+      return json({ error: message }, jobReservation.reason === "limit" ? 429 : 503);
+    }
+    if (jobReservation.duplicate) {
+      // The same client request was already charged/reserved. Never refund or invoke the provider twice.
+      reservation = null;
+      if (jobReservation.status === "completed" && typeof jobReservation.result.answer === "string") {
+        generationSucceeded = true;
+        return json({
+          answer: jobReservation.result.answer,
+          provider: typeof jobReservation.result.provider === "string" ? jobReservation.result.provider : provider,
+          studio,
+          replayed: true
+        });
+      }
+      if (jobReservation.status === "processing" || jobReservation.status === "queued") {
+        return json({ error: "هذا الطلب قيد التنفيذ بالفعل. انتظر لحظات ثم أعد المحاولة بنفس الطلب.", retryWithNewKey: false }, 409);
+      }
+      return json({ error: "لم يكتمل الطلب السابق. أعد المحاولة لإرسال طلب جديد.", retryWithNewKey: true }, 409);
+    }
+    generationJobId = jobReservation.jobId;
 
     const studioInstructions: Record<string, string> = {
       coding: "أنت مهندس برمجيات خبير في NEXORA AI. اكتب كوداً عملياً واضحاً، اقترح بنية ملفات، نفّذ الحل خطوة بخطوة، أضف اختبارات وأوامر تشغيل، واذكر أي افتراضات. لا تدّع تشغيل الكود أو نشره ما لم يحدث فعلياً.",
@@ -99,7 +150,7 @@ export async function POST(request: Request) {
       response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: process.env.OPENAI_MODEL, instructions: systemInstruction, input, max_output_tokens: 1800 }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على OpenAI إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -116,7 +167,7 @@ export async function POST(request: Request) {
           messages: safeMessages.map((item) => ({ role: item.role, content: item.content })),
           max_tokens: 1800
         }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على Claude إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -132,7 +183,7 @@ export async function POST(request: Request) {
           messages: [{ role: "system", content: systemInstruction }, ...safeMessages],
           max_tokens: 1800
         }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على Mistral إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -197,7 +248,7 @@ export async function POST(request: Request) {
             content: [{ type: "text", text: index === 0 && item.role === "user" ? systemInstruction + "\n\n" + item.content : item.content }]
           }))
         }),
-        cache: "no-store"
+        cache: "no-store", signal: AbortSignal.timeout(80000)
       });
       const data = await response.json();
       if (!response.ok) return json({ error: "تعذر على Gemini إكمال الطلب. تحقق من المفتاح وصلاحيات النموذج." }, 502);
@@ -205,11 +256,28 @@ export async function POST(request: Request) {
     }
 
     if (!answer.trim()) return json({ error: "عاد المحرك برد فارغ. جرّب مرة أخرى." }, 502);
-    const charge = await chargeCredits({ url: user.url, ownerId: user.id, email: user.email, amount: creditAmount, description: "استخدام محرك " + studio, metadata: { provider, studio } });
-    if (!charge.ok) return json({ error: charge.error }, charge.status);
-    await recordJob(user, studio, safeMessages[safeMessages.length - 1].content, { provider });
+    const resultSaved = await updateGenerationJob(user, generationJobId, "completed", { provider, answer });
+    if (!resultSaved) {
+      return json({ error: "اكتمل التوليد لكن تعذر حفظ النتيجة بأمان. ستتم إعادة النقاط تلقائياً؛ حاول مرة أخرى." }, 503);
+    }
+    generationSucceeded = true;
     return json({ answer, provider, studio });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      return json({ error: "انتهت مهلة استجابة محرك الذكاء الاصطناعي. لم تكتمل العملية، وتمت محاولة إعادة النقاط تلقائياً." }, 504);
+    }
     return json({ error: "حدث خطأ غير متوقع أثناء الاتصال بالمحرك. حاول مرة أخرى." }, 500);
+  } finally {
+    if (generationJobId && generationUser && !generationSucceeded) {
+      // Failed attempts no longer consume the daily generation quota.
+      await updateGenerationJob(generationUser, generationJobId, "failed");
+    }
+    if (reservation && !generationSucceeded) {
+      await refundCredits({
+        url: reservation.url, ownerId: reservation.ownerId, email: reservation.email,
+        amount: reservation.amount, description: "استرداد نقاط طلب مساعد لم يكتمل",
+        idempotencyKey: "failed-" + reservation.idempotencyKey, metadata: reservation.metadata
+      });
+    }
   }
 }

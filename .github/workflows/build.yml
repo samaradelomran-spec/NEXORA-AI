@@ -2,9 +2,8 @@ name: Verify NEXORA build
 
 on:
   push:
-    branches: [main]
+    branches: ["main", "feat/**"]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,9 +21,13 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: ESLint verification
+        run: npm run lint
       - name: TypeScript verification
         run: npm run typecheck
+      - name: Five-language regression tests
+        run: npm run test:locales
       - name: Build Next.js app
         run: npm run build
-      - name: Validate production Docker image
-        run: docker build -t nexora-ai:ci .
+      - name: Built app HTTP smoke tests
+        run: npm run test:smoke

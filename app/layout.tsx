@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { LocaleDocumentSync } from "./components/locale-document-sync";
 
 export const metadata: Metadata = {
-  title: "NEXORA AI — منصة الإبداع بالذكاء الاصطناعي",
-  description: "مساحة عمل واحدة لإنشاء المواقع والتطبيقات والألعاب والصور والفيديو والصوت باستخدام الذكاء الاصطناعي."
+  title: "NEXORA AI — Create Without Limits",
+  description: "One AI workspace to create websites, apps, games, images, video, and audio."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ar" dir="rtl">
-      <body>{children}</body>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      <body>
+        <LocaleDocumentSync />
+        {children}
+      </body>
     </html>
   );
 }

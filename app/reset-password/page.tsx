@@ -24,7 +24,7 @@ export default function ResetPasswordPage() {
     setBusy(false);
   }
 
-  return <main className="auth-shell"><section className="auth-card">
+  return <main className="auth-shell" dir="rtl" lang="ar"><section className="auth-card">
     <Link href="/login" className="auth-back"><ArrowRight size={17} /> العودة إلى تسجيل الدخول</Link>
     <div className="auth-brand"><span><Sparkles size={24} /></span><b>NEXORA <i>AI</i></b></div>
     <p className="auth-kicker">أمان حسابك</p><h1>تعيين كلمة مرور جديدة</h1>

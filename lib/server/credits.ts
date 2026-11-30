@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isNexoraOwner } from "./admin-auth";
 
 type CreditArgs = {
   url: string;
@@ -13,19 +14,19 @@ type CreditArgs = {
 type CreditResult = { ok: true; balance?: number; unlimited?: boolean } | { ok: false; status: 402 | 503; error: string };
 
 export const CREDIT_COSTS = {
-  assistant: 45,
-  coding: 45,
-  games: 45,
-  website: 660,
-  app: 570,
-  software: 880,
-  image: 110,
-  video: 155,
-  audio: 130,
-  music: 130,
-  sound_effect: 130,
-  transcription: 130,
-  cinema: 1320,
+  assistant: 10,
+  coding: 10,
+  games: 200,
+  website: 150,
+  app: 130,
+  software: 200,
+  image: 25,
+  video: 35,
+  audio: 30,
+  music: 30,
+  sound_effect: 30,
+  transcription: 30,
+  cinema: 300,
   series: 3080,
   series_4k: 4400
 } as const;
@@ -42,9 +43,7 @@ export function studioCreditCost(studio: string): number {
 }
 
 function isUnlimited(email?: string) {
-  if (!email) return false;
-  const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-  return admins.includes(email.toLowerCase());
+  return isNexoraOwner(email);
 }
 
 function serviceHeaders() {
