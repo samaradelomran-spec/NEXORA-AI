@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
   try {
     const countHeaders = { ...headers, Prefer: "count=exact", Range: "0-0" };
-    const [usersResponse, profilesResponse, subscriptionsResponse, jobsResponse, limitsResponse, jobsCountResponse, completedCountResponse, activeSubscriptionsCountResponse] = await Promise.all([
+    const [usersResponse, profilesResponse, subscriptionsResponse, jobsResponse, limitsResponse, jobsCountResponse, completedCountResponse, activeSubscriptionsCountResponse, transactionsResponse] = await Promise.all([
       fetch(url + "/auth/v1/admin/users?page=1&per_page=100", { headers, cache: "no-store", signal: AbortSignal.timeout(15000) }),
       fetch(url + "/rest/v1/profiles?select=id,display_name,created_at&order=created_at.desc&limit=100", { headers, cache: "no-store", signal: AbortSignal.timeout(15000) }),
       fetch(url + "/rest/v1/subscriptions?select=owner_id,plan,status,current_period_end", { headers, cache: "no-store", signal: AbortSignal.timeout(15000) }),
@@ -34,13 +34,14 @@ export async function GET(request: Request) {
       fetch(url + "/rest/v1/plan_limits?select=plan,service_type,daily_generation_limit&order=plan.asc,service_type.asc", { headers, cache: "no-store", signal: AbortSignal.timeout(15000) }),
       fetch(url + "/rest/v1/generation_jobs?select=id", { method: "HEAD", headers: countHeaders, cache: "no-store", signal: AbortSignal.timeout(15000) }),
       fetch(url + "/rest/v1/generation_jobs?select=id&status=eq.completed", { method: "HEAD", headers: countHeaders, cache: "no-store", signal: AbortSignal.timeout(15000) }),
-      fetch(url + "/rest/v1/subscriptions?select=owner_id&status=eq.active&plan=neq.free", { method: "HEAD", headers: countHeaders, cache: "no-store", signal: AbortSignal.timeout(15000) })
+      fetch(url + "/rest/v1/subscriptions?select=owner_id&status=eq.active&plan=neq.free", { method: "HEAD", headers: countHeaders, cache: "no-store", signal: AbortSignal.timeout(15000) }),
+      fetch(url + "/rest/v1/credit_transactions?select=id,owner_id,amount,transaction_type,description,created_at&order=created_at.desc&limit=100", { headers, cache: "no-store", signal: AbortSignal.timeout(15000) })
     ]);
     if (![usersResponse, profilesResponse, subscriptionsResponse, jobsResponse].every((response) => response.ok)) {
       return Response.json({ error: "تعذر تحميل بيانات لوحة الإدارة. تحقق من صلاحيات المفتاح الإداري." }, { status: 502 });
     }
-    const [usersData, profiles, subscriptions, jobs, limits] = await Promise.all([
-      usersResponse.json(), profilesResponse.json(), subscriptionsResponse.json(), jobsResponse.json(), limitsResponse.ok ? limitsResponse.json() : Promise.resolve([])
+    const [usersData, profiles, subscriptions, jobs, limits, transactions] = await Promise.all([
+      usersResponse.json(), profilesResponse.json(), subscriptionsResponse.json(), jobsResponse.json(), limitsResponse.ok ? limitsResponse.json() : Promise.resolve([]), transactionsResponse.ok ? transactionsResponse.json() : Promise.resolve([])
     ]);
     const exactCount = (response: Response, fallback: number) => {
       const contentRange = response.headers.get("content-range");
@@ -70,7 +71,8 @@ export async function GET(request: Request) {
       },
       users,
       jobs: jobs || [],
-      limits: limits || []
+      limits: limits || [],
+      transactions: transactions || []
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "حدث خطأ أثناء تحميل لوحة الإدارة." }, { status: 500 });
