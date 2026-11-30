@@ -20,7 +20,7 @@ export default function Home() {
   const Arrow = rtl ? ArrowUpLeft : ArrowUpRight;
   return <main className="nx-landing nx-landing-v2" dir={rtl ? "rtl" : "ltr"} lang={locale}>
     <header className="nx-landing-header">
-      <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span><span className="nx-brand-word">NEXORA<span>AI</span></span></Link>
+      <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span><span className="nx-brand-word">NEXORA AI</span></Link>
       <nav className="nx-landing-nav" aria-label="Main navigation"><a href="#vision">{t.nav[0]}</a><a href="#experience">{t.nav[1]}</a><Link href="/pricing">{t.nav[2]}</Link></nav>
       <div className="nx-landing-actions">
         <label className="nx-language-select" aria-label="Select language"><span>{locale.toUpperCase()}</span><ChevronDown size={13}/><select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></label>
