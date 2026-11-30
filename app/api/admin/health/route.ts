@@ -137,6 +137,29 @@ async function probeQuotaRpc(base: string, headers: Record<string, string>): Pro
   }
 }
 
+async function probeOwnerPayoutRpc(base: string, headers: Record<string, string>): Promise<HealthCheck> {
+  const started = Date.now();
+  try {
+    const response = await fetch(base + "/rest/v1/rpc/nexora_owner_earnings_summary", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000)
+    });
+    const latencyMs = Date.now() - started;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return { id: "owner-earnings-rpc", label: "حساب دفتر أرباح المالك", ok: false, detail: response.status === 404 ? "دالة ملخص الأرباح غير موجودة؛ تحقق من تطبيق migration." : "تعذر تنفيذ فحص دالة دفتر الأرباح (HTTP " + response.status + ").", latencyMs };
+    }
+    const data = await response.json() as { gross?: unknown; reserved?: unknown; paid_out?: unknown };
+    const valid = ["gross", "reserved", "paid_out"].every((key) => typeof data[key as keyof typeof data] === "string" || typeof data[key as keyof typeof data] === "number");
+    return { id: "owner-earnings-rpc", label: "حساب دفتر أرباح المالك", ok: valid, detail: valid ? "دالة تجميع الأرباح تعمل وأعادت الحقول المطلوبة دون كشف بيانات الفواتير." : "استجابة دالة الأرباح لا تطابق البنية المتوقعة.", latencyMs };
+  } catch {
+    return { id: "owner-earnings-rpc", label: "حساب دفتر أرباح المالك", ok: false, detail: "تعذر الاتصال بدالة تجميع أرباح المالك.", latencyMs: Date.now() - started };
+  }
+}
+
 async function probeQuotaColumn(base: string, headers: Record<string, string>): Promise<HealthCheck> {
   const started = Date.now();
   try {
@@ -172,6 +195,8 @@ export async function POST(request: Request) {
     probe("credit-accounts", "محافظ النقاط", base + "/rest/v1/credit_accounts?select=owner_id&limit=1", headers, "تعذر الاتصال بجدول credit_accounts."),
     probe("credit-transactions", "سجل حركات النقاط", base + "/rest/v1/credit_transactions?select=id&limit=1", headers, "تعذر الاتصال بجدول credit_transactions."),
     probe("payment-invoices", "فواتير الدفع", base + "/rest/v1/payment_invoices?select=id&limit=1", headers, "تعذر الاتصال بجدول payment_invoices."),
+    probe("owner-payout-requests", "طلبات سحب المالك", base + "/rest/v1/owner_payout_requests?select=id&limit=1", headers, "تعذر الاتصال بجدول owner_payout_requests."),
+    probeOwnerPayoutRpc(base, headers),
     probe("plan-limits", "حدود الخطط", base + "/rest/v1/plan_limits?select=plan&limit=1", headers, "تعذر الاتصال بجدول plan_limits."),
     probeQuotaColumn(base, headers),
     probeQuotaRpc(base, headers),
