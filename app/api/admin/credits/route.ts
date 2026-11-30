@@ -1,3 +1,4 @@
+import { isNexoraOwner } from "../../../../lib/server/admin-auth";
 export const dynamic = "force-dynamic";
 
 async function authenticate(request: Request) {
@@ -17,8 +18,7 @@ async function authenticate(request: Request) {
 export async function POST(request: Request) {
   const user = await authenticate(request);
   if (!user?.email) return Response.json({ error: "سجّل الدخول أولاً." }, { status: 401 });
-  const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-  if (!admins.includes(user.email.toLowerCase())) return Response.json({ error: "غير مصرح." }, { status: 403 });
+  if (!isNexoraOwner(user.email)) return Response.json({ error: "غير مصرح: هذه الوظيفة لمالك المنصة فقط." }, { status: 403 });
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!serviceKey || !url) return Response.json({ error: "إعداد الخادم غير مكتمل." }, { status: 503 });
