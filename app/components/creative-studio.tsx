@@ -70,7 +70,7 @@ export default function CreativeStudio({ studio }: { studio: Studio }) {
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ provider, studio, idempotencyKey: requestId, messages: [{ role: "user", content: `${prompt}\n\nإعدادات المشروع:\n${settings.firstLabel}: ${settingOne}\n${settings.secondLabel}: ${settingTwo}\nقدّم نتيجة منظمة وعملية ومناسبة لهذه الإعدادات.` }] })
+        body: JSON.stringify({ provider, studio, idempotencyKey: requestId, messages: [{ role: "user", content: `${prompt}\n\n${({ en: "Project settings:", ar: "إعدادات المشروع:", fr: "Paramètres du projet :", es: "Configuración del proyecto:", de: "Projekteinstellungen:" } as const)[locale]}\n${settings.firstLabel}: ${settingOne}\n${settings.secondLabel}: ${settingTwo}\n${({ en: "Respond in English with a structured, practical result tailored to these settings.", ar: "أجب باللغة العربية بنتيجة منظمة وعملية ومناسبة لهذه الإعدادات.", fr: "Répondez en français avec un résultat structuré et pratique adapté à ces paramètres.", es: "Responde en español con un resultado estructurado y práctico adaptado a esta configuración.", de: "Antworte auf Deutsch mit einem strukturierten, praktischen Ergebnis, das zu diesen Einstellungen passt." } as const)[locale]}` }] })
       });
       const data = await response.json();
       if (!response.ok) {
