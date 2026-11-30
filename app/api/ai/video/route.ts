@@ -34,6 +34,62 @@ async function restJob(url: string, token: string, anon: string, path: string, i
   });
 }
 
+const VIDEO_BUCKET = "nexora-files";
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+
+function trustedVideoUrl(value: string) {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:") return false;
+    return ["fal.media", "cdn.runwayml.com", "storage.googleapis.com", "lumalabs.ai", "cdn.lumalabs.ai", "klingai.com", "v3.klingai.com", "api-singapore.klingai.com"]
+      .some((host) => parsed.hostname === host || parsed.hostname.endsWith("." + host));
+  } catch { return false; }
+}
+
+async function persistVideo(auth: { url: string; user: { id: string } }, jobId: string, videoUrl: string, videoData: string) {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) throw new Error("تخزين الفيديو غير مهيأ على الخادم.");
+  let bytes: Buffer;
+  if (videoData) {
+    bytes = Buffer.from(videoData, "base64");
+  } else {
+    if (!trustedVideoUrl(videoUrl)) throw new Error("رابط الفيديو الناتج غير موثوق أو غير مدعوم.");
+    const response = await fetch(videoUrl, { cache: "no-store", signal: AbortSignal.timeout(55000) });
+    if (!response.ok) throw new Error("تعذر تنزيل الفيديو النهائي من المزود.");
+    const declared = Number(response.headers.get("content-length") || 0);
+    if (declared > MAX_VIDEO_BYTES) throw new Error("حجم الفيديو يتجاوز حد التخزين الحالي (100 MB).");
+    const data = await response.arrayBuffer();
+    if (data.byteLength === 0 || data.byteLength > MAX_VIDEO_BYTES) throw new Error("حجم الفيديو الناتج فارغ أو يتجاوز 100 MB.");
+    bytes = Buffer.from(data);
+  }
+  if (bytes.length === 0 || bytes.length > MAX_VIDEO_BYTES) throw new Error("حجم ملف الفيديو غير صالح أو يتجاوز 100 MB.");
+  const path = auth.user.id + "/videos/" + jobId + ".mp4";
+  const upload = await fetch(auth.url + "/storage/v1/object/" + VIDEO_BUCKET + "/" + path.split("/").map(encodeURIComponent).join("/"), {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "video/mp4", "x-upsert": "true" },
+    body: new Uint8Array(bytes),
+    cache: "no-store",
+    signal: AbortSignal.timeout(55000)
+  });
+  if (!upload.ok) throw new Error("تعذر حفظ الفيديو في مساحة NEXORA السحابية.");
+  return path;
+}
+
+async function signedVideoUrl(auth: { url: string }, path: string) {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return null;
+  const response = await fetch(auth.url + "/storage/v1/object/sign/" + VIDEO_BUCKET + "/" + path.split("/").map(encodeURIComponent).join("/"), {
+    method: "POST",
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: 3600 }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) return null;
+  const result = await response.json() as { signedURL?: string };
+  return result.signedURL ? new URL(result.signedURL, auth.url + "/storage/v1").toString() : null;
+}
+
 export async function POST(request: Request) {
   const auth = await getUser(request);
   if (!auth) return Response.json({ error: "سجّل الدخول أولاً لإنشاء الفيديو." }, { status: 401 });
@@ -252,7 +308,11 @@ export async function GET(request: Request) {
     const rows = await lookup.json();
     const job = rows?.[0];
     if (!job) return Response.json({ error: "المهمة غير موجودة في حسابك." }, { status: 404 });
-    if (job.status === "completed") return Response.json({ status: "COMPLETED", videoUrl: job.result?.video_url || null, videoUri: job.result?.video_uri || null, provider: job.result?.provider });
+    if (job.status === "completed") {
+      const storedPath = job.result?.video_storage_path;
+      const storedUrl = storedPath ? await signedVideoUrl(auth, storedPath) : null;
+      return Response.json({ status: "COMPLETED", videoUrl: storedUrl, videoUri: job.result?.video_uri || null, provider: job.result?.provider, stored: Boolean(storedPath && storedUrl) });
+    }
     if (job.status === "failed") return Response.json({ status: "FAILED", error: job.result?.provider_error || "فشل إنشاء الفيديو." });
     if (job.status === "submitting") return Response.json({ status: "SUBMITTING", message: "يتم التحقق من إرسال المهمة. لا تعاود إرسال الطلب حتى لا تُخصم نقاط مرتين." });
     const requestId = job.result?.request_id;
@@ -377,8 +437,17 @@ export async function GET(request: Request) {
 
     const finished = status === "SUCCEEDED" || status === "COMPLETED" || status === "FAILED" || status === "CANCELED" || status === "CANCELLED";
     if (!finished) return Response.json({ status, queuePosition: null });
-    const nextStatus = videoUrl || videoData ? "completed" : "failed";
-    const nextResult = { ...job.result, ...(videoUri ? { video_uri: videoUri } : {}), video_url: videoUrl || null, provider_error: videoUrl || videoData ? null : providerError || "لم يرجع المزود ملف فيديو صالحاً." };
+    let videoStoragePath: string | null = null;
+    let persistenceError = "";
+    if (videoUrl || videoData) {
+      try {
+        videoStoragePath = await persistVideo(auth, jobId, videoUrl, videoData);
+      } catch (error) {
+        persistenceError = error instanceof Error ? error.message : "تعذر حفظ الفيديو الناتج.";
+      }
+    }
+    const nextStatus = videoStoragePath ? "completed" : "failed";
+    const nextResult = { ...job.result, ...(videoUri ? { video_uri: videoUri } : {}), video_url: null, video_storage_path: videoStoragePath, provider_error: videoStoragePath ? null : persistenceError || providerError || "لم يرجع المزود ملف فيديو صالحاً أو تعذر حفظه." };
     if (nextStatus === "failed" && Number(job.result?.credit_amount) > 0 && !job.result?.credit_refunded) {
       const refund = await refundCredits({ url: auth.url, ownerId: auth.user.id, email: auth.user.email, amount: Number(job.result.credit_amount), description: "إعادة نقاط فيديو فشل إنشاؤه", idempotencyKey: jobId, metadata: { provider, jobId } });
       if (!refund.ok) return Response.json({ error: refund.error }, { status: refund.status });
@@ -389,8 +458,10 @@ export async function GET(request: Request) {
       body: JSON.stringify({ status: nextStatus, result: nextResult, updated_at: new Date().toISOString() })
     });
     if (!savedResult.ok) return Response.json({ error: "اكتملت معالجة الفيديو لكن تعذر حفظ النتيجة في سجل المهمة. أعد المحاولة بعد قليل." }, { status: 502 });
-    if (!videoUrl && !videoData) return Response.json({ status: "FAILED", error: nextResult.provider_error });
-    return Response.json({ status: "COMPLETED", videoUrl: videoUrl || null, videoData: videoData || null, provider });
+    if (!videoStoragePath) return Response.json({ status: "FAILED", error: nextResult.provider_error });
+    const signedUrl = await signedVideoUrl(auth, videoStoragePath);
+    if (!signedUrl) return Response.json({ status: "COMPLETED", stored: true, message: "تم حفظ الفيديو، تعذر إنشاء رابط مؤقت الآن. أعد تحميل النتيجة." });
+    return Response.json({ status: "COMPLETED", videoUrl: signedUrl, stored: true, provider });
   } catch {
     return Response.json({ error: "حدث خطأ أثناء استرجاع نتيجة الفيديو." }, { status: 500 });
   }
