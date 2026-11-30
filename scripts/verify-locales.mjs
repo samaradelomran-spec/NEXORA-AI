@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const localeCodes = ["en", "ar", "fr", "es", "de"];
@@ -71,4 +71,23 @@ test("owner admin overview includes a recent credit transaction ledger", () => {
   assert.match(api, /transactions: transactions \|\| \[\]/);
   assert.match(page, /t\.ledger/);
   assert.match(page, /visibleUsers/);
+});
+
+test("every locale-aware app component declares all five translation branches", () => {
+  const walk = (directory) => readdirSync(new URL("../" + directory, import.meta.url)).flatMap((name) => {
+    const path = directory + "/" + name;
+    const absolute = new URL("../" + path, import.meta.url);
+    return statSync(absolute).isDirectory() ? walk(path) : path.endsWith(".tsx") ? [path] : [];
+  });
+  const candidates = walk("app").filter((path) => {
+    const source = read(path);
+    return source.includes("useNexoraLocale") && !path.endsWith("locale-document-sync.tsx");
+  });
+  assert.ok(candidates.length >= 5, "Expected to discover the locale-aware app components.");
+  for (const path of candidates) {
+    const source = read(path);
+    for (const locale of localeCodes) {
+      assert.match(source, new RegExp("\\b" + locale + ":\\s*\\{"), path + " is missing " + locale + " translations");
+    }
+  }
 });
