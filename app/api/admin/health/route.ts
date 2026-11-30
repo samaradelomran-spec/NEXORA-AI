@@ -22,8 +22,7 @@ async function authenticateAdmin(request: Request) {
     });
     if (!response.ok) return { error: "الجلسة غير صالحة.", status: 401 as const };
     const user = await response.json() as { email?: string };
-    const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
-    if (!user.email || !admins.includes(user.email.toLowerCase())) return { error: "غير مصرح.", status: 403 as const };
+    if (!isNexoraOwner(user.email)) return { error: "غير مصرح: هذه الوظيفة لمالك المنصة فقط.", status: 403 as const };
     return { url, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "" };
   } catch {
     return { error: "تعذر التحقق من جلسة المسؤول.", status: 503 as const };
