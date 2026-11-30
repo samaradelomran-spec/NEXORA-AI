@@ -20,7 +20,7 @@ export default function Home() {
   const Arrow = rtl ? ArrowUpLeft : ArrowUpRight;
   return <main className="nx-landing nx-landing-v2" dir={rtl ? "rtl" : "ltr"} lang={locale}>
     <header className="nx-landing-header">
-      <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span /></span><span className="nx-brand-word">NEXORA AI</span></Link>
+      <Link href="/" className="nx-landing-brand" aria-label="NEXORA AI"><span className="nx-brand-word">NEXORA AI</span></Link>
       <nav className="nx-landing-nav" aria-label="Main navigation"><a href="#vision">{t.nav[0]}</a><a href="#experience">{t.nav[1]}</a><Link href="/pricing">{t.nav[2]}</Link></nav>
       <div className="nx-landing-actions">
         <label className="nx-language-select" aria-label="Select language"><span>{locale.toUpperCase()}</span><ChevronDown size={13}/><select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option></select></label>
@@ -34,6 +34,6 @@ export default function Home() {
     <section className="nx-landing-intro nx-intro-v2" id="experience"><span className="nx-section-overline">{t.intro}</span><h2>{t.h2}</h2><p>{t.p}</p></section>
     <section className="nx-capabilities nx-pillars-v2"><div className="nx-capability-grid nx-pillar-grid">{t.pillars.map((item,i)=>{const icons=[Sparkles,Layers3,Cpu,Command];const Icon=icons[i];return <article className="nx-capability-card nx-pillar-card" key={i}><div className="nx-capability-top"><span><Icon size={20}/></span><small>{String(i+1).padStart(2,"0")}</small></div><h3>{item[0]}</h3><p>{item[1]}</p><div className="nx-capability-line"/></article>})}</div></section>
     <section className="nx-studio-band nx-band-v2"><div className="nx-band-orb"><Layers3 size={25}/></div><div><span className="nx-section-overline">{t.band}</span><h2>{t.bandTitle.split("\\n").map((s,i)=><span key={i}>{i>0&&<br/>}{s}</span>)}</h2><p>{t.bandDesc}</p></div><Link href="/login" className="nx-band-link">{t.bandLink} <Arrow size={17}/></Link></section>
-    <footer className="nx-landing-footer"><Link href="/" className="nx-footer-brand"><span className="nx-brand-orb nx-uranus-mark" aria-hidden="true"><span/></span><b>NEXORA AI</b></Link><span>© 2026 NEXORA AI. {t.footer}</span><div><Link href="/pricing">{t.nav[2]}</Link><Link href="/login">{t.login}</Link></div></footer>
+    <footer className="nx-landing-footer"><Link href="/" className="nx-footer-brand"><b>NEXORA AI</b></Link><span>© 2026 NEXORA AI. {t.footer}</span><div><Link href="/pricing">{t.nav[2]}</Link><Link href="/login">{t.login}</Link></div></footer>
   </main>;
 }
