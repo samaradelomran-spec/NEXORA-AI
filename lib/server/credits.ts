@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isNexoraOwner } from "./admin-auth";
 
 type CreditArgs = {
   url: string;
@@ -42,9 +43,7 @@ export function studioCreditCost(studio: string): number {
 }
 
 function isUnlimited(email?: string) {
-  if (!email) return false;
-  const admins = (process.env.NEXORA_ADMIN_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-  return admins.includes(email.toLowerCase());
+  return isNexoraOwner(email);
 }
 
 function serviceHeaders() {
