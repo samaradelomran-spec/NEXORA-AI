@@ -32,7 +32,7 @@ test("login page contains a translation dictionary for every locale", () => {
 
 test("admin console contains a translation dictionary for every locale", () => {
   const source = read("app/components/admin-page.tsx");
-  for (const locale of localeCodes) assert.match(source, new RegExp("\\b" + locale + ": \\{"));
+  for (const locale of localeCodes) assert.match(source, new RegExp("\\b" + locale + ":\\s*\\{"));
 });
 
 test("creative studio and long-form runtime copy contain every locale", () => {
