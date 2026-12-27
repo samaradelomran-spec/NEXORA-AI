@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
 export const dynamic = "force-dynamic";
 const PACKAGES = {
-  starter: { credits: 30, usd: "4.00" },
-  creator: { credits: 2500, usd: "35.00" },
-  pro: { credits: 5000, usd: "62.00" }
+  starter: { credits: 30, usd: "5.00" },
+  creator: { credits: 2500, usd: "40.00" },
+  pro: { credits: 5000, usd: "70.00" }
 } as const;
 async function getUser(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");

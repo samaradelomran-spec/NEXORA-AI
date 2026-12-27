@@ -37,6 +37,7 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
       ["google", ["GEMINI_API_KEY", "GEMINI_IMAGE_MODEL"]],
       ["openai", ["OPENAI_API_KEY", "OPENAI_IMAGE_MODEL"]],
       ["fal", ["FAL_KEY", "FAL_IMAGE_MODEL"]],
+      ["replicate", ["REPLICATE_API_TOKEN", "REPLICATE_IMAGE_MODEL"]],
       ["stability", ["STABILITY_API_KEY"]]
     ],
     video: [
@@ -67,9 +68,10 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
       ordered = ordered.filter(([id]) =>
         (id === "google" && geminiHighRes) ||
         (id === "openai" && openAIHighRes) ||
-        (id === "fal" && resolution === "2K")
+        (id === "fal" && resolution === "2K") ||
+        (id === "replicate" && ((resolution === "2K" && process.env.REPLICATE_IMAGE_SUPPORTS_2K === "true") || (resolution === "4K" && process.env.REPLICATE_IMAGE_SUPPORTS_4K === "true")))
       );
-      const priority = resolution === "4K" ? ["google", "openai"] : ["google", "openai", "fal"];
+      const priority = resolution === "4K" ? ["google", "openai", "replicate"] : ["google", "openai", "fal", "replicate"];
       ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
     }
   }
