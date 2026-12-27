@@ -69,7 +69,7 @@ function choose(task: Task, body: Record<string, unknown> | null, kind: string |
         (id === "google" && geminiHighRes) ||
         (id === "openai" && openAIHighRes) ||
         (id === "fal" && resolution === "2K") ||
-        (id === "replicate" && process.env.REPLICATE_IMAGE_SUPPORTS_4K === "true" && resolution === "4K")
+        (id === "replicate" && ((resolution === "2K" && process.env.REPLICATE_IMAGE_SUPPORTS_2K === "true") || (resolution === "4K" && process.env.REPLICATE_IMAGE_SUPPORTS_4K === "true")))
       );
       const priority = resolution === "4K" ? ["google", "openai", "replicate"] : ["google", "openai", "fal", "replicate"];
       ordered = [...ordered].sort((a, b) => priority.indexOf(a[0]) - priority.indexOf(b[0]));
