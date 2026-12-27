@@ -29,7 +29,7 @@ export async function GET() {
     { id: "cohere", label: "Cohere", configured: has("COHERE_API_KEY", "COHERE_MODEL"), required: ["COHERE_API_KEY", "COHERE_MODEL"], note: "فحص إعدادات فقط." },
     { id: "together", label: "Together AI", configured: has("TOGETHER_API_KEY", "TOGETHER_MODEL"), required: ["TOGETHER_API_KEY", "TOGETHER_MODEL"], note: "فحص إعدادات فقط." },
     { id: "fireworks", label: "Fireworks AI", configured: has("FIREWORKS_API_KEY", "FIREWORKS_MODEL"), required: ["FIREWORKS_API_KEY", "FIREWORKS_MODEL"], note: "فحص إعدادات فقط." },
-    { id: "image", label: "توليد الصور", configured: has("OPENAI_API_KEY", "OPENAI_IMAGE_MODEL") || (googleKey && has("GEMINI_IMAGE_MODEL")) || has("FAL_KEY", "FAL_IMAGE_MODEL") || has("STABILITY_API_KEY"), required: ["مزود صور واحد على الأقل مع نموذج متاح"], note: "الدقة والميزات تعتمد على المزود والنموذج." },
+    { id: "image", label: "توليد الصور", configured: has("OPENAI_API_KEY", "OPENAI_IMAGE_MODEL") || (googleKey && has("GEMINI_IMAGE_MODEL")) || has("FAL_KEY", "FAL_IMAGE_MODEL") || has("REPLICATE_API_TOKEN", "REPLICATE_IMAGE_MODEL") || has("STABILITY_API_KEY"), required: ["مزود صور واحد على الأقل مع نموذج متاح"], note: "الدقة والميزات تعتمد على المزود والنموذج." },
     { id: "video", label: "توليد الفيديو", configured: has("FAL_KEY", "FAL_VIDEO_MODEL") || has("RUNWAY_API_KEY", "RUNWAY_VIDEO_MODEL") || has("LUMA_API_KEY", "LUMA_VIDEO_MODEL") || has("KLING_API_KEY") || (googleKey && has("GEMINI_VIDEO_MODEL")), required: ["مزود فيديو واحد على الأقل مع نموذج متاح"], note: "الفيديو الطويل يُنتج على شكل مهام ومقاطع ثم يُجمع؛ 4K ليس مضموناً لكل نموذج." },
     { id: "audio", label: "الصوت والتعليق", configured: has("ELEVENLABS_API_KEY", "ELEVENLABS_DEFAULT_VOICE_ID", "ELEVENLABS_MODEL") || (googleKey && has("GEMINI_TTS_MODEL")), required: ["مزود صوت واحد على الأقل مع صوت ونموذج"], note: "فحص إعدادات فقط." },
     { id: "transcription", label: "تفريغ الصوت", configured: has("DEEPGRAM_API_KEY") || has("ASSEMBLYAI_API_KEY"), required: ["DEEPGRAM_API_KEY أو ASSEMBLYAI_API_KEY"], note: "فحص إعدادات فقط." }
@@ -46,7 +46,8 @@ export async function GET() {
     { id: "cohere", name: "Cohere", configured: has("COHERE_API_KEY", "COHERE_MODEL"), integrated: true },
     { id: "together", name: "Together AI", configured: has("TOGETHER_API_KEY", "TOGETHER_MODEL"), integrated: true },
     { id: "fireworks", name: "Fireworks AI", configured: has("FIREWORKS_API_KEY", "FIREWORKS_MODEL"), integrated: true },
-    { id: "fal", name: "fal.ai", configured: has("FAL_KEY"), integrated: true },
+    { id: "fal", name: "fal.ai (including FLUX endpoints)", configured: has("FAL_KEY"), integrated: true },
+    { id: "replicate", name: "Replicate (image models)", configured: has("REPLICATE_API_TOKEN", "REPLICATE_IMAGE_MODEL"), integrated: true },
     { id: "stability", name: "Stability AI", configured: has("STABILITY_API_KEY"), integrated: true },
     { id: "runway", name: "Runway", configured: has("RUNWAY_API_KEY"), integrated: true },
     { id: "luma", name: "Luma", configured: has("LUMA_API_KEY"), integrated: true },

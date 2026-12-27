@@ -11,9 +11,9 @@ type Balance = { isAdmin: boolean; unlimited: boolean; balance: number | null; t
 type Invoice = { id: string; package: string; credits: number; usdPrice: string; amount: string; expiresAt: string; status?: string; txid?: string };
 
 const packages = [
-  { code: "starter", name: "البداية", price: "$4", credits: "30", description: "للتجربة والاستخدام الخفيف" },
-  { code: "creator", name: "المبدع", price: "$35", credits: "2,500", description: "للمشاريع المتوسطة" },
-  { code: "pro", name: "المحترف", price: "$62", credits: "5,000", description: "للاستخدام المكثف" }
+  { code: "starter", name: "البداية", price: "$5", credits: "30", description: "للتجربة والاستخدام الخفيف" },
+  { code: "creator", name: "المبدع", price: "$40", credits: "2,500", description: "للمشاريع المتوسطة" },
+  { code: "pro", name: "المحترف", price: "$70", credits: "5,000", description: "للاستخدام المكثف" }
 ] as const;
 
 const words = {

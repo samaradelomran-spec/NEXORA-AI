@@ -74,11 +74,11 @@ export async function POST(request: Request) {
     let prompt = body.prompt?.trim();
     if (!prompt || prompt.length > 12000) return Response.json({ error: "اكتب وصفاً للصورة لا يتجاوز 12000 حرف." }, { status: 400 });
     const resolution = ["1080p", "2K", "4K"].includes(body.resolution || "") ? body.resolution! : "2K";
-    const provider = (["google", "openai", "stability", "fal"].includes(body.provider || "") ? body.provider : "openai") as "google" | "openai" | "stability" | "fal";
+    const provider = (["google", "openai", "stability", "fal", "replicate"].includes(body.provider || "") ? body.provider : "openai") as "google" | "openai" | "stability" | "fal" | "replicate";
     const usage = await checkDailyGenerationLimit({ url: auth.url, anon: auth.anon, token: auth.token, ownerId: auth.user.id, serviceType: "image" });
     if (!usage.allowed) return Response.json({ error: usage.reason === "limit" ? "وصلت إلى حدك اليومي (" + usage.limit + " عملية). جرّب غداً أو انتقل إلى Pro." : "تعذر التحقق من حد الاستخدام. حاول بعد قليل." }, { status: usage.reason === "limit" ? 429 : 503 });
     if (body.realismBoost && usage.plan !== "pro") return Response.json({ error: "تحسين الواقعية المتقدم متاح لخطة Pro." }, { status: 403 });
-    if (resolution === "4K" && (provider === "stability" || provider === "fal")) return Response.json({ error: "هذا المحرك لا يضمن 4K. اختر Gemini أو OpenAI لاستهداف 4K." }, { status: 400 });
+    if (resolution === "4K" && (provider === "stability" || provider === "fal" || (provider === "replicate" && process.env.REPLICATE_IMAGE_SUPPORTS_4K !== "true"))) return Response.json({ error: "هذا المحرك لا يعلن دعماً مؤكداً لـ 4K في إعداداته الحالية. اختر نموذجاً يدعم 4K فعلياً." }, { status: 400 });
     if (body.realismBoost) prompt += "\n\nEnhance photorealism: physically accurate lighting and materials, natural skin and fine texture detail where relevant, realistic depth and optics, coherent shadows, subtle imperfections, lifelike color response. Preserve the requested subject and composition; avoid artificial-looking overprocessing.";
 
     const creditAmount = CREDIT_COSTS.image;
@@ -94,7 +94,64 @@ export async function POST(request: Request) {
     let mimeType = "image/png";
     let model = "";
 
-    if (provider === "google") {
+    if (provider === "replicate") {
+      const key = process.env.REPLICATE_API_TOKEN;
+      const modelRef = process.env.REPLICATE_IMAGE_MODEL || "";
+      if (!key || !/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+$/.test(modelRef)) {
+        return Response.json({ error: "Replicate يحتاج REPLICATE_API_TOKEN وREPLICATE_IMAGE_MODEL بصيغة owner/model." }, { status: 503 });
+      }
+      model = modelRef;
+      let inputTemplate: Record<string, unknown> = {};
+      try {
+        inputTemplate = JSON.parse(process.env.REPLICATE_IMAGE_INPUT_TEMPLATE || "{}");
+      } catch {
+        return Response.json({ error: "REPLICATE_IMAGE_INPUT_TEMPLATE يجب أن يكون JSON صالحاً." }, { status: 500 });
+      }
+      if (!inputTemplate || Array.isArray(inputTemplate) || typeof inputTemplate !== "object") {
+        return Response.json({ error: "REPLICATE_IMAGE_INPUT_TEMPLATE يجب أن يكون كائناً JSON." }, { status: 500 });
+      }
+      const promptField = process.env.REPLICATE_IMAGE_PROMPT_FIELD || "prompt";
+      if (!/^[a-zA-Z0-9_]+$/.test(promptField)) return Response.json({ error: "REPLICATE_IMAGE_PROMPT_FIELD غير صالح." }, { status: 500 });
+      const replicateInput = { ...inputTemplate, [promptField]: prompt };
+      if ("aspect_ratio" in replicateInput === false) replicateInput.aspect_ratio = "16:9";
+      if ("output_format" in replicateInput === false) replicateInput.output_format = "png";
+      const response = await fetch("https://api.replicate.com/v1/models/" + modelRef + "/predictions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "wait=60" },
+        body: JSON.stringify({ input: replicateInput }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(70000)
+      });
+      const prediction = await response.json();
+      if (!response.ok || !prediction?.id) return Response.json({ error: "تعذر إرسال مهمة الصورة إلى Replicate. تحقق من صلاحية المفتاح وإعدادات النموذج." }, { status: 502 });
+      let result = prediction;
+      for (let attempt = 0; attempt < 8 && !["succeeded", "successful", "failed", "canceled"].includes(String(result.status || "").toLowerCase()); attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const poll = await fetch("https://api.replicate.com/v1/predictions/" + encodeURIComponent(prediction.id), {
+          headers: { Authorization: "Bearer " + key },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12000)
+        });
+        if (!poll.ok) return Response.json({ error: "أُرسلت مهمة Replicate لكن تعذر التحقق من نتيجتها. راجع سجل المهمة قبل إعادة المحاولة." }, { status: 502 });
+        result = await poll.json();
+      }
+      if (!["succeeded", "successful"].includes(String(result.status || "").toLowerCase())) {
+        return Response.json({ error: result.status === "failed" ? "فشل نموذج Replicate: " + String(result.error || "خطأ من المزود.") : "ما زالت مهمة Replicate قيد المعالجة. أعد المحاولة بعد قليل من سجل المهام." }, { status: 502 });
+      }
+      const output = Array.isArray(result.output) ? result.output[0] : result.output;
+      const imageUrl = typeof output === "string" ? output : typeof output?.url === "string" ? output.url : "";
+      if (!imageUrl) return Response.json({ error: "لم يُرجع نموذج Replicate رابط صورة صالحاً." }, { status: 502 });
+      let parsedImageUrl: URL;
+      try { parsedImageUrl = new URL(imageUrl); } catch { return Response.json({ error: "رابط صورة Replicate غير صالح." }, { status: 502 }); }
+      if (parsedImageUrl.protocol !== "https:" || !(parsedImageUrl.hostname === "replicate.delivery" || parsedImageUrl.hostname.endsWith(".replicate.delivery"))) {
+        return Response.json({ error: "رابط الصورة الناتجة من Replicate ليس ضمن نطاق التنزيل الموثوق." }, { status: 502 });
+      }
+      const imageResponse = await fetch(parsedImageUrl, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+      if (!imageResponse.ok) return Response.json({ error: "تعذر تنزيل الصورة الناتجة من Replicate." }, { status: 502 });
+      mimeType = imageResponse.headers.get("content-type") || "image/png";
+      if (!mimeType.startsWith("image/")) return Response.json({ error: "نوع ملف الصورة الناتج من Replicate غير صالح." }, { status: 502 });
+      image = Buffer.from(await imageResponse.arrayBuffer()).toString("base64");
+    } else if (provider === "google") {
       const key = process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY;
       if (!key) return Response.json({ error: "Gemini Image غير مربوط. أضف GOOGLE_AI_API_KEY في إعدادات الخادم." }, { status: 503 });
       model = process.env.GEMINI_IMAGE_MODEL || "";
